@@ -49,7 +49,7 @@ function Orb({ pointer, intro, split, onImpact }: { pointer: React.MutableRefObj
   // Intro drop: the ball falls from above the frame, lands with a squash, bounces once or twice, then settles into the usual float.
   const phys = useRef({ y: intro ? 3.6 : 0, vy: 0, wait: 0.45, done: !intro, bounces: 0, sq: 0, sqv: 0, blend: intro ? 0 : 1 });
   // Split: the ball divides into three small feature orbs (positions match the labels in OrbHero), then they merge back.
-  const MINI = [{ x: -0.78, y: -0.1, color: "#889063" }, { x: 0, y: 0.42, color: "#a9b182" }, { x: 0.78, y: -0.1, color: "#6b7648" }];
+  const MINI = [{ x: -0.78, y: -0.1, color: "#847cf0" }, { x: 0, y: 0.42, color: "#9a8cff" }, { x: 0.78, y: -0.1, color: "#6f6be8" }];
   const minis = useRef<(THREE.Mesh | null)[]>([]);
   const spring = useRef({ x: 0, v: 0 });
   const pull = useRef({ dir: new THREE.Vector3(0, 0, 1), strength: 0 });
@@ -151,7 +151,7 @@ function Orb({ pointer, intro, split, onImpact }: { pointer: React.MutableRefObj
     <>
     <group ref={group}>
       <mesh ref={mesh} geometry={geometry}>
-        <meshPhysicalMaterial color="#889063" metalness={0.9} roughness={0.16} clearcoat={0.7} clearcoatRoughness={0.2} envMapIntensity={1.2} />
+        <meshPhysicalMaterial color="#847cf0" metalness={0.9} roughness={0.16} clearcoat={0.7} clearcoatRoughness={0.2} envMapIntensity={1.2} />
       </mesh>
     </group>
     {MINI.map((m, i) => (
@@ -190,8 +190,8 @@ export default function VoiceOrb({ active, onReady, intro = false, split = false
       aria-hidden="true"
     >
       <Studio />
-      <directionalLight position={[3, 4, 3]} intensity={1.3} color="#fff4de" />
-      <directionalLight position={[-4, -1, -2]} intensity={0.6} color="#cfbb99" />
+      <directionalLight position={[3, 4, 3]} intensity={1.3} color="#ffffff" />
+      <directionalLight position={[-4, -1, -2]} intensity={0.6} color="#b4a8ff" />
       <Orb pointer={pointer} intro={intro} split={split} onImpact={onImpact} />
     </Canvas>
   );

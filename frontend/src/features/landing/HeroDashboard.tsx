@@ -26,7 +26,7 @@ export function HeroDashboard() {
 
         <div className="relative aspect-[4/4.4] overflow-hidden">
           <Portrait photo={siteConfig.photography.hero} alt="Professional interview candidate with posture, gaze and framing overlay" landmarks />
-          <div className="scanline pointer-events-none absolute inset-x-0 top-0 h-px bg-cobalt/70 shadow-[0_0_14px_1px_rgba(136,144,99,0.5)]" aria-hidden="true" />
+          <div className="scanline pointer-events-none absolute inset-x-0 top-0 h-px bg-cobalt/70 shadow-[0_0_14px_1px_rgba(40,95,232,0.35)]" aria-hidden="true" />
           <ul className="absolute inset-x-0 bottom-0 flex flex-wrap gap-2 p-4">
             {["Posture: upright", "Gaze: on camera", "Framing: centred"].map((c) => (
               <li key={c} className="rounded-full border border-line bg-card/85 px-3 py-1.5 text-xs text-ink/90 backdrop-blur">

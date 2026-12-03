@@ -61,7 +61,7 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 
 export function ProgressBar({ value, label, tone = "blue" }: { value: number; label: string; tone?: "blue" | "ok" | "warn" }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
-  const fill = tone === "ok" ? "bg-ok" : tone === "warn" ? "bg-warn" : "bg-gradient-to-r from-cobalt to-[#889063]";
+  const fill = tone === "ok" ? "bg-ok" : tone === "warn" ? "bg-warn" : "bg-gradient-to-r from-cobalt to-[#8A80FF]";
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 w-full overflow-hidden rounded-full bg-line">
       <div className={`h-full rounded-full transition-[width] duration-700 ${fill}`} style={{ width: `${pct}%` }} />

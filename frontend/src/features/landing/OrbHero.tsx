@@ -10,7 +10,7 @@ const VoiceOrb = dynamic(() => import("./VoiceOrb"), { ssr: false });
 function Poster() {
   return (
     <div className="absolute inset-[8%] rounded-full" aria-hidden="true"
-      style={{ background: "radial-gradient(circle at 34% 28%, #efe6cf 0%, #b9bf92 24%, #889063 54%, #4c5a34 82%, #354024 100%)", boxShadow: "0 50px 90px -40px rgba(53, 64, 36, 0.4)" }} />
+      style={{ background: "radial-gradient(circle at 34% 28%, #f0eeff 0%, #aaa3f6 24%, #6a5df0 54%, #3b2fae 82%, #1f1866 100%)", boxShadow: "0 50px 90px -40px rgba(91, 80, 232, 0.4)" }} />
   );
 }
 
