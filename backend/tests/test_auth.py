@@ -6,7 +6,7 @@ def signup(client, email="asha@example.com", password="secret123"):
 
 
 def test_health(client):
-    assert client.get("/api/v1/health").json() == {"status": "ok", "database": "ok"}
+    assert client.get("/api/v1/health").json() == {"status": "ok", "database": "ok", "speech": "loading"}
 
 
 def test_signup_login_me(client):
