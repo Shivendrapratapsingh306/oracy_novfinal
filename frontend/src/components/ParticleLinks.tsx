@@ -15,17 +15,17 @@ export function ParticleLinks() {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let w = 0, h = 0, dots: Dot[] = [], frame = 0, running = true;
     const pointer = { x: -9999, y: -9999 };
-    const LINK = 140, GRAB = 180;
+    const LINK = 150, GRAB = 180;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(90, Math.round((w * h) / 16000));
+      const count = Math.min(150, Math.round((w * h) / 9000));
       dots = Array.from({ length: count }, () => ({
         x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5, r: 1 + Math.random() * 1.6,
+        vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5, r: 1.3 + Math.random() * 1.8,
       }));
     };
 
@@ -41,14 +41,14 @@ export function ParticleLinks() {
         }
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb},${dark ? 0.7 : 0.45})`;
+        ctx.fillStyle = `rgba(${rgb},${dark ? 0.9 : 0.75})`;
         ctx.fill();
       }
       for (let i = 0; i < dots.length; i++) {
         for (let j = i + 1; j < dots.length; j++) {
           const dist = Math.hypot(dots[i].x - dots[j].x, dots[i].y - dots[j].y);
           if (dist < LINK) {
-            ctx.strokeStyle = `rgba(${rgb},${(1 - dist / LINK) * (dark ? 0.35 : 0.22)})`;
+            ctx.strokeStyle = `rgba(${rgb},${(1 - dist / LINK) * (dark ? 0.55 : 0.4)})`;
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(dots[i].x, dots[i].y); ctx.lineTo(dots[j].x, dots[j].y); ctx.stroke();
           }
