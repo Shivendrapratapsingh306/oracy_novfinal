@@ -161,6 +161,7 @@ class AnswerToEvaluate(BaseModel):
     answer: str = Field(min_length=1, max_length=4000)
     kind: Literal["technical", "behavioural"] = "behavioural"
     topic: str | None = Field(default=None, max_length=60)
+    reference: str | None = Field(default=None, max_length=900)
 
 
 @router.post("/interviews/{session_id}/evaluate")
@@ -176,7 +177,7 @@ async def evaluate(session_id: str, payload: AnswerToEvaluate, user: dict = Depe
         return {"available": False, "reason": "Feedback limit for this interview reached."}
     await interview_store.update_session(session_id, user["_id"], {"evaluation_count": used + 1})
     try:
-        result = await asyncio.to_thread(evaluate_answer, payload.question, payload.answer, payload.kind, payload.topic, doc["role"])
+        result = await asyncio.to_thread(evaluate_answer, payload.question, payload.answer, payload.kind, payload.topic, doc["role"], payload.reference)
     except (LLMConfigurationError, RuntimeError) as exc:
         return {"available": False, "reason": str(exc)[:200]}
     return {"available": True, **result}

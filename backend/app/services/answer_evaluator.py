@@ -128,14 +128,16 @@ def _gemini_call(key: str, model: str, user: str) -> str:
     return "".join(str(part.get("text", "")) for part in parts)
 
 
-def evaluate_answer(question: str, answer: str, kind: str, topic: str | None, role: str) -> dict:
+def evaluate_answer(question: str, answer: str, kind: str, topic: str | None, role: str, reference: str | None = None) -> dict:
     short = _too_short(answer)
     if short:
         return short
     api_key, model, base_url, provider = _configuration()
     user = (
         f"Target role: {role}\nInterview type: {kind}{f' ({topic})' if topic else ''}\n"
-        f"<question>{question}</question>\n<answer>{answer[:3500]}</answer>"
+        f"<question>{question}</question>\n"
+        + (f"<reference_answer>{reference[:900]}</reference_answer>\n(Use the reference only to check correctness; accept correct answers worded differently. The answer is speech-to-text, so ignore minor transcription errors.)\n" if reference else "")
+        + f"<answer>{answer[:3500]}</answer>"
     )
     if provider == "gemini":
         # The built-in default name is not a real Gemini model, so only try it if the owner set one on purpose.

@@ -144,7 +144,7 @@ export interface AnswerEvaluation {
 }
 
 /** Instant AI feedback on one answer (available=false when the server has no AI key). */
-export async function evaluateAnswer(id: string, payload: { question: string; answer: string; kind: "technical" | "behavioural"; topic?: string }) {
+export async function evaluateAnswer(id: string, payload: { question: string; answer: string; kind: "technical" | "behavioural"; topic?: string; reference?: string }) {
   return jsonOrThrow<AnswerEvaluation>(await authFetch(`/interviews/${encodeURIComponent(id)}/evaluate`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
   }), "Evaluating the answer");

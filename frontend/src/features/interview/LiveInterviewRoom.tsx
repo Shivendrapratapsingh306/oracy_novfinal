@@ -198,7 +198,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     const id = Date.now() + Math.random();
     setFeedback((list) => [{ id, ask, status: "loading" as const }, ...list]);
     try {
-      const result = await evaluateAnswer(sessionRef.current.sessionId, { question: ask.q, answer: answer.slice(0, 4000), kind: ask.kind, topic: ask.topic });
+      const result = await evaluateAnswer(sessionRef.current.sessionId, { question: ask.q, answer: answer.slice(0, 4000), kind: ask.kind, topic: ask.topic, reference: ask.ideal });
       setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: result.available ? "done" as const : "off" as const, result } : item)));
     } catch {
       setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: "off" as const, result: { available: false, reason: "Feedback could not be loaded." } } : item)));
@@ -321,6 +321,12 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
               <video ref={camera.videoRef} className="h-full w-full -scale-x-100 object-cover" autoPlay playsInline muted aria-label="Your camera preview" />
               {!camera.cameraOn && <div className="absolute inset-0 grid place-items-center text-sm text-white/80">{camera.starting ? "Opening camera…" : "Camera off"}</div>}
               {!live && camera.trackingReady && <span className="absolute left-1/2 top-3 h-3 w-3 -translate-x-1/2 rounded-full bg-red-500 ring-4 ring-red-500/30" title="Look here: near your camera lens" />}
+              {mode === "offline" && live && offline.phase !== "idle" && (
+                <div role="timer" aria-live="off" className={`absolute left-3 top-3 rounded-2xl px-4 py-2 text-white shadow-lift ${offline.phase === "think" ? "bg-amber-600/90" : "bg-cobalt/90"}`}>
+                  <p className="text-[11px] uppercase tracking-wide">{offline.phase === "think" ? "Think" : "Speak your answer"}</p>
+                  <p className="font-mono text-3xl leading-none">{offline.remaining}s</p>
+                </div>
+              )}
               {hint && <p role="status" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-4 py-2 text-sm text-white shadow-lift">{hint.text}</p>}
               {camera.vision && <span className="absolute right-3 top-3 rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[11px] text-white">{camera.vision.fps} fps</span>}
             </div>

@@ -17,30 +17,28 @@ export interface OfflineCallbacks {
   onAnswerEnd?: (movingOn: boolean) => void;
 }
 
-const SPEECH_LEVEL = 0.02;
-const END_OF_ANSWER_MS = 3200;
-const MIN_ANSWER_MS = 2500;
+export const THINK_SECONDS = 10;
+export const ANSWER_SECONDS = 60;
+export type AnswerPhase = "idle" | "think" | "answer";
 const ACKS = ["Thank you.", "Got it, thanks.", "Okay, that's helpful.", "Thanks for sharing that.", "Understood."];
-const FOLLOW_UPS = [
-  "Could you give me a specific example, and what the result was?",
-  "What exactly was your part in that, and how did it turn out?",
-];
 
 export function useOfflineInterviewer() {
   const [voiceOk, setVoiceOk] = useState(true);
   const [step, setStep] = useState(0);
   const [awaiting, setAwaiting] = useState(false);
+  const [phase, setPhase] = useState<AnswerPhase>("idle");
+  const [remaining, setRemaining] = useState(0);
   const timer = useRef<number>();
   const active = useRef(false);
   const callbacksRef = useRef<OfflineCallbacks>();
   const questionsRef = useRef<string[]>([]);
   const indexRef = useRef(0);
-  const followUpAsked = useRef(false);
   const skipRef = useRef<() => void>();
 
   const stop = useCallback(() => {
     active.current = false;
     window.clearInterval(timer.current);
+    setPhase("idle");
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }, []);
 
@@ -83,26 +81,30 @@ export function useOfflineInterviewer() {
     }
   }, []);
 
+  // After the question: 10 s to think, then 60 s to answer. "Done answering" ends it early.
   const listen = useCallback(() => {
-    const cb = callbacksRef.current!;
     setAwaiting(true);
-    let spokeMs = 0;
-    let silentSince = 0;
+    let thinking = true;
+    let left = THINK_SECONDS;
+    setPhase("think");
+    setRemaining(left);
     window.clearInterval(timer.current);
     timer.current = window.setInterval(() => {
       if (!active.current) return;
-      const now = performance.now();
-      if (cb.level() > SPEECH_LEVEL) {
-        spokeMs += 100;
-        silentSince = 0;
-      } else {
-        silentSince ||= now;
-        if (spokeMs >= MIN_ANSWER_MS && now - silentSince > END_OF_ANSWER_MS) {
+      left -= 1;
+      if (left <= 0) {
+        if (thinking) {
+          thinking = false;
+          left = ANSWER_SECONDS;
+          setPhase("answer");
+        } else {
           window.clearInterval(timer.current);
           next();
+          return;
         }
       }
-    }, 100);
+      setRemaining(left);
+    }, 1000);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -118,15 +120,8 @@ export function useOfflineInterviewer() {
     if (!active.current) return;
     window.clearInterval(timer.current);
     const cb = callbacksRef.current!;
-    const words = cb.answerWords();
-    const followUp = !followUpAsked.current && words > 0 && words < 15;
-    cb.onAnswerEnd?.(!followUp);
-    if (followUp) {
-      followUpAsked.current = true;
-      ask(FOLLOW_UPS[indexRef.current % FOLLOW_UPS.length]);
-      return;
-    }
-    followUpAsked.current = false;
+    setPhase("idle");
+    cb.onAnswerEnd?.(true);
     indexRef.current += 1;
     setStep(indexRef.current);
     const ack = ACKS[indexRef.current % ACKS.length];
@@ -144,11 +139,10 @@ export function useOfflineInterviewer() {
     callbacksRef.current = callbacks;
     questionsRef.current = questions;
     indexRef.current = 0;
-    followUpAsked.current = false;
     active.current = true;
     setStep(0);
     ask(`Hi, I'm Maya, and I'll be your interviewer today for the ${role} role. Let's begin. ${questions[0]}`);
   }, [ask]);
 
-  return { begin, next, stop, step, awaiting, voiceOk, skip: () => skipRef.current?.() };
+  return { begin, next, stop, step, awaiting, phase, remaining, voiceOk, skip: () => skipRef.current?.() };
 }
