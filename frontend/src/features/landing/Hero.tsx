@@ -9,7 +9,7 @@ import { OrbHero } from "@/features/landing/OrbHero";
 export function Hero() {
   return (
     <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden">
-      <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_70%_60%_at_75%_30%,rgba(91,80,232,0.13),transparent_70%)]" aria-hidden="true" />
+      <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_70%_60%_at_75%_30%,rgba(136,144,99,0.28),transparent_70%)]" aria-hidden="true" />
       <Container className="grid flex-1 items-center gap-14 pb-20 pt-32 lg:grid-cols-12 lg:gap-8 lg:pt-36">
         <div className="lg:col-span-7">
           <SplitText as="h1" text="Beyond Answers. Towards Excellence." accent="Excellence." className="font-display text-[clamp(2.8rem,5.9vw,6rem)] leading-[0.98] tracking-[-0.025em]" />

@@ -35,7 +35,7 @@ export function ParticleLinks() {
       last = now;
       ctx.clearRect(0, 0, w, h);
       const dark = document.documentElement.dataset.theme === "dark";
-      const rgb = dark ? "176,170,255" : "91,80,232";
+      const rgb = dark ? "165,174,124" : "76,88,52";
       for (const d of dots) {
         if (!reduce) {
           // px per second, so speed is the same at any frame rate, plus a slow sideways sway for a floating feel
