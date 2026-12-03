@@ -1,0 +1,160 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/Button";
+import { Badge, Card, Notice } from "@/components/dashboard/ui";
+import type { QuizQuestion } from "./questionBank";
+import { MAX_WARNINGS, useProctor } from "./useProctor";
+
+type Phase = "rules" | "live" | "done" | "terminated";
+const SECONDS_PER_QUESTION = 60;
+
+/** A proctored quiz: camera on, full screen, no tab switching, three warnings end it. */
+export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream>();
+  const [phase, setPhase] = useState<Phase>("rules");
+  const [error, setError] = useState("");
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [left, setLeft] = useState(quiz.length * SECONDS_PER_QUESTION);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = undefined;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, []);
+
+  const finish = useCallback((next: Phase) => { stopCamera(); setPhase(next); }, [stopCamera]);
+  const proctor = useProctor(videoRef, phase === "live", () => finish("terminated"));
+
+  useEffect(() => stopCamera, [stopCamera]);
+
+  // Whole-quiz timer.
+  useEffect(() => {
+    if (phase !== "live") return;
+    const timer = window.setInterval(() => setLeft((value) => value - 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+  useEffect(() => { if (phase === "live" && left <= 0) finish("done"); }, [left, phase, finish]);
+
+  // No copying the question text or opening the context menu during the quiz.
+  useEffect(() => {
+    if (phase !== "live") return;
+    const block = (event: Event) => event.preventDefault();
+    for (const name of ["contextmenu", "copy", "cut", "paste", "dragstart"]) document.addEventListener(name, block);
+    return () => { for (const name of ["contextmenu", "copy", "cut", "paste", "dragstart"]) document.removeEventListener(name, block); };
+  }, [phase]);
+
+  async function begin() {
+    setError("");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot open the camera. Use Chrome or Edge.");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+      streamRef.current = stream;
+      setPhase("live");
+      await new Promise((resolve) => window.setTimeout(resolve, 50));
+      if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => undefined); }
+      await document.documentElement.requestFullscreen().catch(() => undefined);
+    } catch (reason) {
+      stopCamera();
+      setError(reason instanceof DOMException && reason.name === "NotAllowedError"
+        ? "Camera access was blocked. Allow the camera in the address bar, then try again."
+        : reason instanceof Error ? reason.message : "The camera could not start.");
+    }
+  }
+
+  const score = quiz.reduce((sum, item, i) => sum + (answers[i] === item.answer ? 1 : 0), 0);
+  const mm = String(Math.max(0, Math.floor(left / 60))).padStart(2, "0");
+  const ss = String(Math.max(0, left % 60)).padStart(2, "0");
+  const question = quiz[index];
+
+  if (phase === "rules") {
+    return (
+      <Card className="mx-auto max-w-2xl p-6">
+        <h2 className="font-display text-3xl">Proctored quiz</h2>
+        <p className="mt-2 text-sm text-ink/70">{quiz.length} questions, {SECONDS_PER_QUESTION} seconds each. Read the rules before you start.</p>
+        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-ink/80">
+          <li>Your camera stays on and the quiz runs in full screen. Checks happen on your device; nothing is recorded or uploaded.</li>
+          <li>Switching tabs, leaving full screen, leaving the window, looking away from the screen, a second person, or no face in view gives a warning.</li>
+          <li>A mobile phone in the camera view (for example to photograph a question) gives a warning.</li>
+          <li><strong>{MAX_WARNINGS} warnings and the quiz is terminated.</strong></li>
+          <li>Sit in good light, face the screen, and keep your phone away.</li>
+        </ul>
+        {error && <div className="mt-4"><Notice tone="bad">{error}</Notice></div>}
+        <div className="mt-6 flex gap-3"><Button onClick={() => void begin()}>Allow camera and start</Button><Button variant="ghost" onClick={onExit}>Cancel</Button></div>
+      </Card>
+    );
+  }
+
+  if (phase === "terminated" || phase === "done") {
+    return (
+      <Card className="mx-auto max-w-2xl p-6">
+        <h2 className="font-display text-3xl">{phase === "terminated" ? "Quiz terminated" : "Quiz complete"}</h2>
+        {phase === "terminated" && <div className="mt-3"><Notice tone="bad">You reached {MAX_WARNINGS} warnings, so the quiz was ended.</Notice></div>}
+        <p className="mt-4 text-lg">Score: <strong>{score} / {quiz.length}</strong> {phase === "terminated" && <span className="text-sm text-ink/60">(answers given before termination)</span>}</p>
+        {proctor.warnings.length > 0 && (
+          <ul className="mt-3 list-disc pl-5 text-sm text-ink/70">{proctor.warnings.map((w) => <li key={w.at}>{w.reason}</li>)}</ul>
+        )}
+        <ol className="mt-5 space-y-4">
+          {quiz.map((item, i) => (
+            <li key={item.id} className="rounded-xl border border-line p-4">
+              <p className="font-medium">{i + 1}. {item.q}</p>
+              <p className="mt-2 text-sm"><span className={answers[i] === item.answer ? "text-ok" : "text-bad"}>Your answer: {answers[i] === undefined ? "not answered" : item.options[answers[i]]}</span></p>
+              {answers[i] !== item.answer && <p className="text-sm text-ink/80">Correct: {item.options[item.answer]}</p>}
+              <p className="mt-1 text-xs text-mute">{item.subject} · {item.topic}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6"><Button onClick={onExit}>Back to questionnaire</Button></div>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="select-none">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Badge tone="neutral">Question {index + 1} of {quiz.length}</Badge>
+        <Badge tone={left < 60 ? "bad" : "neutral"}>{mm}:{ss}</Badge>
+        <Badge tone={proctor.warnings.length ? "warn" : "ok"}>Warnings {proctor.warnings.length}/{MAX_WARNINGS}</Badge>
+        {!proctor.visionReady && !proctor.visionError && <span className="text-xs text-mute">Loading camera checks…</span>}
+      </div>
+      {proctor.visionError && <div className="mb-3"><Notice tone="info">{proctor.visionError}</Notice></div>}
+      {proctor.notice && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">
+          <span><strong>Warning {proctor.warnings.length}/{MAX_WARNINGS}:</strong> {proctor.notice} {proctor.remaining} left before the quiz ends.</span>
+          <button type="button" className="underline" onClick={proctor.clearNotice}>OK</button>
+        </div>
+      )}
+      <div className="grid gap-5 lg:grid-cols-[1fr_260px]">
+        <Card className="p-6">
+          <p className="text-xs uppercase tracking-wide text-mute">{question.subject} · {question.topic}</p>
+          <h2 className="mt-2 font-display text-2xl leading-snug">{question.q}</h2>
+          <div className="mt-5 space-y-3" role="radiogroup" aria-label="Answer options">
+            {question.options.map((option, i) => (
+              <button
+                key={option} type="button" role="radio" aria-checked={answers[index] === i}
+                onClick={() => setAnswers((value) => ({ ...value, [index]: i }))}
+                className={`block w-full rounded-xl border px-4 py-3 text-left text-sm transition ${answers[index] === i ? "border-cobalt bg-cobalt/10" : "border-line bg-card hover:border-cobalt"}`}
+              >
+                <span className="mr-2 font-mono text-mute">{String.fromCharCode(65 + i)}.</span>{option}
+              </button>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-3">
+            <Button variant="outline" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>Previous</Button>
+            {index < quiz.length - 1
+              ? <Button onClick={() => setIndex((value) => value + 1)}>Next</Button>
+              : <Button onClick={() => finish("done")}>Submit quiz</Button>}
+          </div>
+        </Card>
+        <aside className="space-y-3">
+          <div className="overflow-hidden rounded-2xl border border-line bg-ink">
+            <video ref={videoRef} className="aspect-[4/3] w-full -scale-x-100 object-cover" autoPlay playsInline muted aria-label="Your camera (proctoring)" />
+          </div>
+          <p className="text-xs text-mute">Camera is checked on your device only. Keep your face in view and your phone away.</p>
+        </aside>
+      </div>
+    </div>
+  );
+}

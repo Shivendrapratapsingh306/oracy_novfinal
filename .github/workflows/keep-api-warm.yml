@@ -1,0 +1,14 @@
+# Pings the free Render API every 10 minutes so it does not fall asleep (first request stays fast).
+name: Keep API warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping health endpoint
+        run: curl -fsS --max-time 60 https://oracy-api.onrender.com/api/v1/health || true

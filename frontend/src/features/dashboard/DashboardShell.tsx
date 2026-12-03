@@ -18,6 +18,7 @@ import { DashboardContext, useDashboard } from "@/features/dashboard/DashboardCo
 const NAV: { label: string; href: string; icon: IconName; exact?: boolean }[] = [
   { label: "Overview", href: "/dashboard", icon: "home", exact: true },
   { label: "Practice Interview", href: "/interview", icon: "mic" },
+  { label: "Questionnaire", href: "/dashboard/questionnaire", icon: "check" },
   { label: "Performance Lab", href: "/dashboard/performance", icon: "chart" },
   { label: "Career Launchpad", href: "/dashboard/career", icon: "briefcase" },
   { label: "Daily Practice Plan", href: "/dashboard/plan", icon: "calendar" },
