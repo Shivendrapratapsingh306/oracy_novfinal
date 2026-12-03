@@ -51,6 +51,7 @@ class AudioModels:
     def __init__(self):
         self.speech_lock = Lock()
         self.tone_lock = Lock()
+        self.status: dict[str, str] = {}
 
     def warm(self, kind: str):
         lock = self.speech_lock if kind == "speech" else self.tone_lock
@@ -60,7 +61,9 @@ class AudioModels:
                     _ = self.whisper
                 else:
                     _ = self.tone_classifier
-            except Exception:
+                self.status[kind] = "ready"
+            except Exception as error:
+                self.status[kind] = f"error: {type(error).__name__}: {str(error)[:160]}"
                 logger.exception("Could not preload interview %s model", kind)
 
     @cached_property
