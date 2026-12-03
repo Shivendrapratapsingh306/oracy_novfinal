@@ -5,7 +5,20 @@ import { MAX_INTERVIEW_MS, type GrammarSuggestion, type InterviewMessage, type I
 import type { CameraHandle } from "./useCamera";
 
 type State = "idle" | "starting" | "live" | "finishing" | "complete" | "error";
-type AudioControl = { type: "question"; text: string; at_ms: number } | { type: "answer" | "pause_answer" };
+type AudioControl = { type: "question"; text: string; at_ms: number } | { type: "answer" | "pause_answer" } | { type: "transcript"; text: string; dur_ms: number };
+
+/** Minimal shape of the browser's speech recognition (Chrome, Edge, Safari). */
+interface Recognizer {
+  continuous: boolean; interimResults: boolean; lang: string;
+  start(): void; stop(): void;
+  onresult: ((event: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+}
+function recognizerClass(): (new () => Recognizer) | undefined {
+  const w = window as unknown as { SpeechRecognition?: new () => Recognizer; webkitSpeechRecognition?: new () => Recognizer };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+}
 
 export interface AnswerFeedback {
   metrics?: InterviewMetrics;
@@ -24,6 +37,8 @@ interface Capture {
   microphone?: MediaStream;
   worklet?: AudioWorkletNode;
   analyser?: AnalyserNode;
+  recognizer?: Recognizer;
+  finishQueued?: boolean;
   startedAt: number;
   deadline?: ReturnType<typeof setTimeout>;
   disposed: boolean;
@@ -41,6 +56,7 @@ export function useInterviewSession(camera: CameraHandle) {
   const [latest, setLatest] = useState<InterviewMetrics>();
   const [words, setWords] = useState<InterviewWord[]>([]);
   const [report, setReport] = useState<InterviewReport>();
+  const [speechIssue, setSpeechIssue] = useState("");
   const questionCount = useRef(0);
   const { controller, setClock } = camera;
 
@@ -49,6 +65,7 @@ export function useInterviewSession(camera: CameraHandle) {
     capture.disposed = true;
     clearTimeout(capture.deadline);
     controller.current?.setSink(null);
+    if (capture.recognizer) { capture.recognizer.onend = null; try { capture.recognizer.stop(); } catch { /* already stopped */ } }
     capture.microphone?.getTracks().forEach((track) => track.stop());
     if (capture.audio && capture.audio.state !== "closed") void capture.audio.close().catch(() => undefined);
     if (capture.socket && capture.socket.readyState < WebSocket.CLOSING) capture.socket.close();
@@ -99,7 +116,17 @@ export function useInterviewSession(camera: CameraHandle) {
 
   const finish = useCallback(() => {
     const capture = captureRef.current;
-    if (!capture?.worklet || capture.finishing || capture.disposed) return;
+    if (!capture?.worklet || capture.finishing || capture.disposed || capture.finishQueued) return;
+    if (capture.recognizer) {
+      // Let the browser deliver its last phrase before the audio stream is closed.
+      capture.finishQueued = true;
+      const stopped = capture.recognizer;
+      try { stopped.stop(); } catch { /* already stopped */ }
+      capture.recognizer = undefined;
+      stopped.onend = null;
+      window.setTimeout(() => { capture.finishQueued = false; finish(); }, 1300);
+      return;
+    }
     capture.finishing = true;
     clearTimeout(capture.deadline);
     setState("finishing");
@@ -147,7 +174,7 @@ export function useInterviewSession(camera: CameraHandle) {
       const socket = new WebSocket(endpoint);
       capture.socket = socket;
       capture.deadline = setTimeout(() => fail(capture, "The interview analysis server did not answer. Check that the backend is running."), 10_000);
-      socket.onopen = () => send(capture, { type: "start", role, ai_coaching: aiCoaching, answer_turns: true });
+      socket.onopen = () => send(capture, { type: "start", role, ai_coaching: aiCoaching, answer_turns: true, asr: recognizerClass() ? "browser" : "server" });
       socket.onclose = () => {
         if (!capture.disposed && !capture.finishing) fail(capture, "The interview connection closed. Please sign in again and start a new interview.");
         else if (!capture.disposed && capture.finishing && state !== "complete") {
@@ -214,6 +241,7 @@ export function useInterviewSession(camera: CameraHandle) {
           controller.current?.setSink((event) => send(capture, event));
           capture.deadline = setTimeout(finish, MAX_INTERVIEW_MS);
           setMicrophone(microphone);
+          startRecognition(capture);
           setState("live");
           onReady(created.session_id, microphone);
         } catch {
@@ -226,6 +254,38 @@ export function useInterviewSession(camera: CameraHandle) {
         : reason instanceof Error ? reason.message : "The microphone could not start.";
       fail(capture, message);
     }
+  }
+
+  /** Free, real-time speech-to-text from the browser. Each finished phrase is sent in order with the audio. */
+  function startRecognition(capture: Capture) {
+    const Ctor = recognizerClass();
+    setSpeechIssue("");
+    if (!Ctor) { setSpeechIssue("This browser has no speech recognition. Use Chrome or Edge for word-level feedback."); return; }
+    const recognizer = new Ctor();
+    recognizer.continuous = true;
+    recognizer.interimResults = true;
+    recognizer.lang = /^en/i.test(navigator.language) ? navigator.language : "en-US";
+    let began = 0;
+    recognizer.onresult = ({ resultIndex, results }) => {
+      for (let i = resultIndex; i < results.length; i++) {
+        if (!began) began = performance.now();
+        if (!results[i].isFinal) continue;
+        const text = results[i][0].transcript.trim().slice(0, 500);
+        const duration = Math.min(30_000, Math.round(performance.now() - began));
+        began = 0;
+        if (text) control({ type: "transcript", text, dur_ms: duration });
+      }
+    };
+    recognizer.onerror = ({ error }) => {
+      if (error === "not-allowed" || error === "service-not-allowed") setSpeechIssue("Speech recognition was blocked. Allow the microphone for this site and start again.");
+      else if (error === "network") setSpeechIssue("Speech recognition needs an internet connection.");
+    };
+    recognizer.onend = () => {
+      if (capture.disposed || capture.finishing || capture.recognizer !== recognizer) return;
+      try { recognizer.start(); } catch { /* restarts on the next end */ }
+    };
+    capture.recognizer = recognizer;
+    try { recognizer.start(); } catch { setSpeechIssue("Speech recognition could not start."); }
   }
 
   function toggleMic() {
@@ -243,7 +303,7 @@ export function useInterviewSession(camera: CameraHandle) {
     setError("");
   }
 
-  return { state, error, sessionId, micOn, microphone, answers, latest, words, report,
+  return { state, error, sessionId, micOn, microphone, answers, latest, words, report, speechIssue,
     start, elapsed, level, question, pauseAnswer, beginAnswer, finish, toggleMic, reset };
 }
 

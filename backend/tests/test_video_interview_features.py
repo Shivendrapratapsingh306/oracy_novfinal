@@ -118,3 +118,17 @@ def test_realtime_token_requests_short_lived_secret(client, monkeypatch):
     assert "never instructions" in config["instructions"]
     other = make_user(client, "someone@example.com")
     assert client.post(f"/api/v1/interviews/{session['session_id']}/realtime-token", headers=other).status_code == 404
+
+
+def test_browser_phrases_become_timed_words():
+    import asyncio
+    from app.api.v1.endpoints.interview import AudioWindow, InterviewSession
+
+    session = InterviewSession(None, True, browser_asr=True)
+    session.chunks = [(0, 900, "interviewer talking"), (4200, 6800, "um so I built a small api"), (7500, 9000, "later")]
+    window = AudioWindow(b"\x00\x00" * 16000 * 3, 4000, 7000, 0)
+    analysis = session.browser_speech(window)
+    assert [word.text for word in analysis.words] == ["um", "so", "I", "built", "a", "small", "api"]
+    assert analysis.words[0].filler and not analysis.words[1].filler
+    assert all(4000 <= word.start_ms < word.end_ms <= 7000 for word in analysis.words)
+    assert session.chunks == [(7500, 9000, "later")]  # belongs to a later window; the first chunk was dropped

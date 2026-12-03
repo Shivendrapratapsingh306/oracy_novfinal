@@ -340,6 +340,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
               <p className="mt-1">Long pauses: <strong>{metrics?.rolling_pauses ?? "—"}</strong></p>
               {(answer?.grammar.length ?? 0) > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2">“{answer!.grammar[answer!.grammar.length - 1].original}” → <strong>“{answer!.grammar[answer!.grammar.length - 1].suggestion}”</strong></p>}
               {metrics?.speech_available === false && <p className="mt-2 text-red-700">The speech model is unavailable on the server.</p>}
+              {session.speechIssue && <p className="mt-2 text-red-700">{session.speechIssue}</p>}
               <p className="mt-3 text-xs text-mute">Camera and voice signals are practice estimates, not judgements about you.</p>
             </div>
           </section>

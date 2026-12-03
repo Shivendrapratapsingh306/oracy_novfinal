@@ -1,17 +1,19 @@
 import asyncio
 import json
+import re
 from bisect import bisect_right
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.core.config import settings
 from app.services.interview_audio import (
-    SAMPLE_RATE, AudioAnalysis, AudioFeatures, count_repetitions, find_crutches, pace_band, voice_features,
+    FILLERS, SAMPLE_RATE, AudioAnalysis, AudioFeatures, Word, count_repetitions, find_crutches, pace_band, voice_features,
 )
 from app.services import interview_store
 from app.services.interview_report import build_report
@@ -33,6 +35,8 @@ class InterviewStart(BaseModel):
     role: str = Field(min_length=1, max_length=120)
     ai_coaching: bool
     answer_turns: bool = False
+    # "browser": the browser's speech recognition supplies the words (free servers are too slow for Whisper).
+    asr: str = Field(default="server", pattern="^(server|browser)$")
 
 
 class PresenceCount(BaseModel):
@@ -134,6 +138,16 @@ class VisualSample(BaseModel):
         return self
 
 
+class TranscriptChunk(BaseModel):
+    """A finished phrase recognised by the browser. Times are placed on the audio clock by the server."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    text: str = Field(min_length=1, max_length=500)
+    dur_ms: int = Field(ge=0, le=30_000)
+
+
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -151,9 +165,12 @@ class AudioWindow:
 
 
 class InterviewSession:
-    def __init__(self, socket: WebSocket, answer_turns: bool):
+    def __init__(self, socket: WebSocket, answer_turns: bool, browser_asr: bool = False):
         self.socket = socket
         self.answer_turns = answer_turns
+        self.browser_asr = browser_asr
+        self.chunks: list[tuple[int, int, str]] = []
+        self.total_ms = 0
         self.audio = AudioAnalysis()
         self.queue: asyncio.Queue[AudioWindow | None] = asyncio.Queue(maxsize=30)
         self.tone_queue: asyncio.Queue[tuple[AudioWindow, AudioFeatures, dict] | None] = asyncio.Queue(maxsize=30)
@@ -172,7 +189,11 @@ class InterviewSession:
             if previous is not None and previous.end_ms != audio.start_ms:
                 context = b""
                 self.audio.previous_words = []
-            analysis = await asyncio.to_thread(self.audio.speech, audio.pcm, context, audio.start_ms, audio.end_ms)
+            if self.browser_asr:
+                await asyncio.sleep(1.8)  # the browser's last results arrive a moment after the audio
+                analysis = self.browser_speech(audio)
+            else:
+                analysis = await asyncio.to_thread(self.audio.speech, audio.pcm, context, audio.start_ms, audio.end_ms)
             prior_words = list(self.audio.previous_words)
             metrics = self.audio.speech_metrics(analysis, audio.start_ms, audio.end_ms)
             voice = await asyncio.to_thread(voice_features, audio.pcm)
@@ -187,7 +208,7 @@ class InterviewSession:
             if not self.answer_turns:
                 await self.add_tone(audio, analysis, window)
             await self.socket.send_json({
-                "type": "metrics", **window, "speech_available": not self.audio.speech_failed,
+                "type": "metrics", **window, "speech_available": self.browser_asr or not self.audio.speech_failed,
                 "tone_available": not self.audio.tone_failed,
             })
             if self.answer_turns:
@@ -196,6 +217,38 @@ class InterviewSession:
             previous = audio
         if self.answer_turns:
             await self.tone_queue.put(None)
+
+    def browser_speech(self, audio: AudioWindow) -> AudioFeatures:
+        """Words for this window from the phrases the browser recognised (spread evenly over each phrase)."""
+        signal = np.frombuffer(audio.pcm, dtype="<i2").astype(np.float32) / 32768
+        frames = signal[: signal.size // 320 * 320].reshape(-1, 320)
+        rms = np.sqrt(np.mean(frames ** 2, axis=1)) if frames.size else np.zeros(1)
+        active = rms[rms >= 0.006]
+        words: list[Word] = []
+        keep: list[tuple[int, int, str]] = []
+        for start, end, text in self.chunks:
+            if end < audio.start_ms:
+                continue  # before this answer (e.g. the interviewer's voice): drop
+            if end >= audio.end_ms:
+                keep.append((start, end, text))
+                continue
+            begin = max(start, audio.start_ms)
+            parts = text.split()
+            step = max(1, (end - begin) / max(1, len(parts)))
+            for index, part in enumerate(parts):
+                word_start = round(begin + index * step)
+                word_end = min(audio.end_ms, round(begin + (index + 1) * step))
+                normalized = re.sub(r"[^a-z]", "", part.lower())
+                words.append(Word(text=part, start_ms=word_start, end_ms=max(word_end, word_start + 1),
+                                  filler=normalized in FILLERS))
+        self.chunks = keep
+        if words:
+            self.audio.last_word_end = words[-1].end_ms
+        return AudioFeatures(
+            words,
+            level_variation=float(np.std(active) / np.mean(active)) if active.size >= 10 else 0.0,
+            clipped_fraction=float(np.mean(np.abs(signal) >= 0.98)) if signal.size else 0.0,
+        )
 
     async def add_tone(self, audio: AudioWindow, analysis: AudioFeatures, window: dict):
         analysis.tone = await asyncio.to_thread(self.audio.vocal_tone, audio.pcm, analysis.words, audio.start_ms)
@@ -259,6 +312,11 @@ class InterviewSession:
                 sample = VisualSample.model_validate(event)
                 if (not self.visual or sample.at_ms - self.visual[-1].at_ms >= 400) and len(self.visual) < 750:
                     self.visual.append(sample)
+            elif event.get("type") == "transcript" and self.browser_asr:
+                chunk = TranscriptChunk.model_validate(event)
+                end = max(0, round(total_bytes / BYTES_PER_MS) - 600)  # recognition lags the speech a little
+                if len(self.chunks) < 200:
+                    self.chunks.append((max(0, end - chunk.dur_ms), end, chunk.text))
             elif event.get("type") == "question" and len(self.questions) < 30:
                 question = Question.model_validate(event)
                 if self.answer_turns:
@@ -393,7 +451,7 @@ async def live_interview(socket: WebSocket):
         start = InterviewStart.model_validate_json(initial)
         if start.type != "start":
             raise ValueError("Expected interview start")
-        session = InterviewSession(socket, start.answer_turns)
+        session = InterviewSession(socket, start.answer_turns, start.asr == "browser")
         await interview_store.update_session(record["_id"], record["user_id"], {"status": "live"})
         await socket.send_json({"type": "ready", "session_id": record["_id"]})
         processor = asyncio.create_task(session.analyze())
