@@ -10,7 +10,7 @@ import { ROLES, profileCompletion } from "@/lib/dashboard-data";
 import { MAX_RESUME_MB } from "@/lib/site";
 import { validateGradYear, validateOptionalText, validatePhotoFile, validateRequiredText, validateResumeFile } from "@/lib/validation";
 
-const MAX_PHOTO_KB = 400;
+const MAX_PHOTO_KB = 8000;
 const degrees = ["B.Tech / B.E.", "B.Sc", "BCA", "B.Com", "M.Tech / M.E.", "M.Sc", "MCA", "MBA"];
 
 export function ProfilePage() {
@@ -30,6 +30,13 @@ export function ProfilePage() {
 
   const completion = profileCompletion(data);
 
+  /** Photo changes are saved straight away, so they never depend on pressing "Save changes". */
+  function savePhoto(next: string) {
+    setPhoto(next);
+    const persisted = update((d) => ({ ...d, profile: { ...d.profile, photo: next } }));
+    setStatus(persisted ? { tone: "ok", text: next ? "Photo saved." : "Photo removed." } : { tone: "bad", text: "Your browser blocked storage, so the photo won’t persist." });
+  }
+
   function onPhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -37,10 +44,21 @@ export function ProfilePage() {
     const err = validatePhotoFile(file, MAX_PHOTO_KB);
     setErrors((x) => ({ ...x, photo: err }));
     if (err) return;
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" && setPhoto(reader.result);
-    reader.onerror = () => setErrors((x) => ({ ...x, photo: "Couldn’t read that image. Try another file." }));
-    reader.readAsDataURL(file);
+    const fail = () => setErrors((x) => ({ ...x, photo: "Couldn’t read that image. Try another file." }));
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      // Shrink to a small square-ish JPEG so it always fits in browser storage.
+      const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      savePhoto(canvas.toDataURL("image/jpeg", 0.88));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    img.src = url;
   }
 
   function onResume(e: ChangeEvent<HTMLInputElement>) {
@@ -91,9 +109,9 @@ export function ProfilePage() {
                 <input ref={photoInput} id="photo-file" type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} className="sr-only" />
                 <div className="flex flex-wrap gap-3">
                   <Button type="button" variant="outline" className="px-5 py-2.5" onClick={() => photoInput.current?.click()}><Icon name="upload" className="h-4 w-4" /> {photo ? "Change photo" : "Upload photo"}</Button>
-                  {photo && <Button type="button" variant="ghost" className="px-3 py-2.5" onClick={() => setPhoto("")}>Remove</Button>}
+                  {photo && <Button type="button" variant="ghost" className="px-3 py-2.5" onClick={() => savePhoto("")}>Remove</Button>}
                 </div>
-                <p className="mt-2 text-xs text-sub">PNG, JPG or WebP, up to {MAX_PHOTO_KB} KB. Kept in this browser.</p>
+                <p className="mt-2 text-xs text-sub">PNG, JPG or WebP, up to 8 MB. Saved in this browser as soon as you pick it.</p>
                 {errors.photo && <p role="alert" className="mt-1 text-sm text-bad">{errors.photo}</p>}
               </div>
             </div>
