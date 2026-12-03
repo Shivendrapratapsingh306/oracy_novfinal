@@ -1,0 +1,148 @@
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.security import get_current_user
+from app.services import interview_store
+from app.services.realtime_interviewer import RealtimeUnavailable, create_client_secret
+
+router = APIRouter()
+
+
+class ResumeContext(BaseModel):
+    """Optional resume analysis the interviewer uses to personalise questions."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    skills: list[str] = Field(default_factory=list, max_length=60)
+    missing_skills: list[str] = Field(default_factory=list, max_length=40)
+    projects: list[str] = Field(default_factory=list, max_length=12)
+    experience: list[str] = Field(default_factory=list, max_length=12)
+
+
+class SessionCreate(BaseModel):
+    role: str = Field(min_length=1, max_length=120)
+    ai_coaching: bool = False
+    resume: ResumeContext | None = None
+
+
+class SessionCreated(BaseModel):
+    session_id: str
+    ws_ticket: str
+    expires_in: int
+
+
+class TranscriptTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    speaker: Literal["interviewer", "candidate"]
+    text: str = Field(max_length=4000)
+    at_ms: int = Field(ge=0, le=4 * 60 * 60 * 1000)
+
+
+class TranscriptUpload(BaseModel):
+    turns: list[TranscriptTurn] = Field(max_length=400)
+    interviewer: Literal["realtime", "offline"] = "offline"
+
+
+class Swatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=40)
+    hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class AttireCheck(BaseModel):
+    """Colour summary from the on-device camera check (no image)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    verdict: Literal["works", "could-improve", "skipped", "poor-lighting"]
+    reason: str = Field(default="", max_length=300)
+    undertone: Literal["warm", "cool", "neutral"] | None = None
+    depth: Literal["light", "medium", "tan", "deep"] | None = None
+    garment_hex: list[str] = Field(default_factory=list, max_length=3)
+    shirts: list[Swatch] = Field(default_factory=list, max_length=6)
+    blazers: list[Swatch] = Field(default_factory=list, max_length=6)
+
+
+def _clean_list(items: list[str], limit: int = 120) -> list[str]:
+    return [item.strip()[:limit] for item in items if item and item.strip()]
+
+
+def _summary(doc: dict) -> dict:
+    stats = (doc.get("report") or {}).get("stats") or {}
+    return {
+        "id": doc["_id"], "role": doc["role"], "status": doc["status"],
+        "started_at": doc["started_at"], "ended_at": doc.get("ended_at"),
+        "duration_ms": doc.get("duration_ms", 0), "interviewer": doc.get("interviewer", "offline"),
+        "overall": stats.get("overall"),
+        "camera_score": (stats.get("camera") or {}).get("score"),
+        "speech_score": (stats.get("speech") or {}).get("score"),
+        "wpm": (stats.get("speech") or {}).get("wpm"),
+        "fillers_per_100_words": (stats.get("speech") or {}).get("fillers_per_100_words"),
+        "eye_contact_percent": ((stats.get("body") or {}).get("eye_contact") or {}).get("percent"),
+        "questions": len(doc.get("questions", [])),
+    }
+
+
+@router.post("/interviews/sessions", response_model=SessionCreated, status_code=status.HTTP_201_CREATED)
+async def create_session(payload: SessionCreate, user: dict = Depends(get_current_user)):
+    context = None
+    if payload.resume:
+        context = {
+            "skills": _clean_list(payload.resume.skills, 60),
+            "missing_skills": _clean_list(payload.resume.missing_skills, 60),
+            "projects": _clean_list(payload.resume.projects, 300),
+            "experience": _clean_list(payload.resume.experience, 300),
+        }
+    session, ticket = await interview_store.create_session(user["_id"], payload.role.strip(), payload.ai_coaching, context)
+    return SessionCreated(session_id=session["_id"], ws_ticket=ticket,
+                          expires_in=int(interview_store.TICKET_TTL.total_seconds()))
+
+
+@router.get("/interviews")
+async def list_sessions(user: dict = Depends(get_current_user)):
+    return {"sessions": [_summary(doc) for doc in await interview_store.list_sessions(user["_id"])]}
+
+
+@router.get("/interviews/{session_id}")
+async def get_session(session_id: str, user: dict = Depends(get_current_user)):
+    doc = await interview_store.get_session(session_id, user["_id"])
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    return {**_summary(doc), "questions": doc.get("questions", []), "transcript": doc.get("transcript", []),
+            "report": doc.get("report"), "attire": doc.get("attire")}
+
+
+@router.post("/interviews/{session_id}/transcript", status_code=status.HTTP_204_NO_CONTENT)
+async def save_transcript(session_id: str, payload: TranscriptUpload, user: dict = Depends(get_current_user)):
+    if await interview_store.get_session(session_id, user["_id"]) is None:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    turns = [turn.model_dump() for turn in payload.turns if turn.text.strip()]
+    await interview_store.update_session(session_id, user["_id"], {"transcript": turns, "interviewer": payload.interviewer})
+
+
+@router.post("/interviews/{session_id}/attire", status_code=status.HTTP_204_NO_CONTENT)
+async def save_attire(session_id: str, payload: AttireCheck, user: dict = Depends(get_current_user)):
+    if await interview_store.get_session(session_id, user["_id"]) is None:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    await interview_store.update_session(session_id, user["_id"], {"attire": payload.model_dump()})
+
+
+
+
+@router.post("/interviews/{session_id}/realtime-token")
+async def realtime_token(session_id: str, user: dict = Depends(get_current_user)):
+    """Short-lived key for the browser's WebRTC call to the AI interviewer. The real API key never leaves the server."""
+    doc = await interview_store.get_session(session_id, user["_id"])
+    if doc is None or doc["status"] not in {"created", "live"}:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    try:
+        secret = await create_client_secret(doc["role"], doc.get("context"))
+    except RealtimeUnavailable as exc:
+        return {"available": False, "reason": str(exc)}
+    await interview_store.update_session(session_id, user["_id"], {"interviewer": "realtime"})
+    return {"available": True, **secret}

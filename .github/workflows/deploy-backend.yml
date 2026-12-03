@@ -1,0 +1,46 @@
+# Pushes the backend folder to the Hugging Face Space on every change to main.
+# Needs a repository secret HF_TOKEN (a Hugging Face "Write" token) and a repository variable
+# HF_SPACE such as "your-username/oracy-api".
+name: Deploy backend to Hugging Face
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/deploy-backend.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the Space folder
+        run: |
+          mkdir space
+          cp -r backend/app backend/requirements.txt backend/Dockerfile backend/.dockerignore space/
+          cat > space/README.md <<'MD'
+          ---
+          title: Oracy API
+          emoji: 🎙️
+          colorFrom: blue
+          colorTo: indigo
+          sdk: docker
+          app_port: 7860
+          pinned: false
+          ---
+          Backend API for Oracy interview practice.
+          MD
+          sed -i 's/^          //' space/README.md
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          cd space
+          git init -b main
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git add .
+          git commit -m "Deploy ${GITHUB_SHA::7}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

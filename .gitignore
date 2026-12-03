@@ -1,0 +1,10 @@
+.env
+.env.local
+.venv
+__pycache__/
+*.pyc
+backend/models_cache/
+node_modules
+frontend/.next/
+*.tsbuildinfo
+frontend/public/mediapipe/
