@@ -90,7 +90,8 @@ def evaluate_answer(question: str, answer: str, kind: str, topic: str | None, ro
         if index >= len(models) and provider == "gemini" and not discovered:
             discovered = True
             models.extend(_discover(client, tried))
-    raise RuntimeError(f"The AI evaluator did not answer: {last}")
+    host = (base_url or "api.openai.com").split("//")[-1].split("/")[0]
+    raise RuntimeError(f"The AI evaluator did not answer ({provider} at {host}, tried {', '.join(tried[:6])}): {str(last)[:160]}")
 
 
 __all__ = ["Evaluation", "LLMConfigurationError", "evaluate_answer", "evaluation_available"]
