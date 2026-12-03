@@ -74,88 +74,6 @@ def test_analyze_resume_uses_configured_openai_model(monkeypatch):
     assert captured["response_format"] is llm_resume_analyzer.ResumeAnalysis
 
 
-def test_analyze_resume_supports_gemini_provider(monkeypatch):
-    sample = _sample_analysis()
-    captured: dict = {}
-
-    def parse(**kwargs):
-        captured.update(kwargs)
-        return SimpleNamespace(
-            choices=[
-                SimpleNamespace(
-                    message=SimpleNamespace(refusal=None, parsed=sample)
-                )
-            ]
-        )
-
-    class FakeOpenAI:
-        def __init__(self, **kwargs):
-            captured["client"] = kwargs
-            self.chat = SimpleNamespace(
-                completions=SimpleNamespace(parse=parse)
-            )
-
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.delenv("LLM_MODEL", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
-    monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
-    monkeypatch.setattr(llm_resume_analyzer, "OpenAI", FakeOpenAI)
-
-    result = llm_resume_analyzer.analyze_resume_with_llm(
-        "Python resume text",
-        "Python Developer",
-    )
-
-    assert result == sample.model_dump()
-    assert captured["client"]["api_key"] == "test-gemini-key"
-    assert "generativelanguage.googleapis.com" in captured["client"]["base_url"]
-    assert captured["model"] == "gemini-2.5-flash"
-
-
-def test_analyze_resume_falls_back_when_model_not_found(monkeypatch):
-    sample = _sample_analysis()
-    tried_models: list[str] = []
-
-    def parse(**kwargs):
-        model = kwargs.get("model")
-        tried_models.append(model)
-        if model == "nonexistent-model":
-            # Simulate a 404 NotFoundError from OpenAI / Gemini
-            req = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
-            resp = httpx.Response(404, request=req)
-            raise NotFoundError("Requested model nonexistent-model was not found", response=resp, body=None)
-        return SimpleNamespace(
-            choices=[
-                SimpleNamespace(
-                    message=SimpleNamespace(refusal=None, parsed=sample)
-                )
-            ]
-        )
-
-    class FakeOpenAI:
-        def __init__(self, **kwargs):
-            self.chat = SimpleNamespace(
-                completions=SimpleNamespace(parse=parse)
-            )
-            self.models = SimpleNamespace(list=lambda: [])
-
-    monkeypatch.setenv("LLM_PROVIDER", "gemini")
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
-    monkeypatch.setenv("GEMINI_MODEL", "nonexistent-model")
-    monkeypatch.setattr(llm_resume_analyzer, "OpenAI", FakeOpenAI)
-
-    result = llm_resume_analyzer.analyze_resume_with_llm(
-        "Python resume text",
-        "Python Developer",
-    )
-
-    assert result == sample.model_dump()
-    assert tried_models[0] == "nonexistent-model"
-    assert "gemini-3.8-flash" in tried_models
-
-
 def test_analyze_resume_requires_api_key(monkeypatch):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
@@ -227,3 +145,29 @@ def test_match_score_is_stable_and_formula_based():
     assert first == match_role(text, [], reqs)
     assert first["match_score"] == round(len(first["matched"]) / len(reqs) * 100)
     assert "python" in first["matched"] and "django" in first["missing"]
+
+
+
+def test_gemini_native_skips_unknown_model_names(monkeypatch):
+    calls = []
+    payload = _sample_analysis().model_dump_json()
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        calls.append(url)
+        if "gemini-2.5-flash:" in url:
+            return SimpleNamespace(status_code=404, text="not found", json=lambda: {})
+        return SimpleNamespace(
+            status_code=200, text="",
+            json=lambda: {"candidates": [{"content": {"parts": [{"text": payload}]}}]},
+        )
+
+    monkeypatch.setenv("LLM_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    result = llm_resume_analyzer.analyze_resume_with_llm("Python developer", "Python Developer")
+
+    assert result["match_score"] == 100
+    assert any("gemini-2.0-flash:" in url for url in calls)

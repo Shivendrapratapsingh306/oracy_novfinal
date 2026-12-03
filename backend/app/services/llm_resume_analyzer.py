@@ -125,6 +125,63 @@ def is_llm_configured() -> bool:
     return bool((os.getenv("LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip())
 
 
+GEMINI_API = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_NATIVE_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"]
+
+
+def _gemini_native(api_key: str, system_prompt: str, user: str) -> dict[str, Any]:
+    """Gemini's own API with real model names (the OpenAI-compatible layer and invented names caused 404s)."""
+    import httpx
+
+    models = list(GEMINI_NATIVE_MODELS)
+    if os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL"):
+        models.insert(0, (os.getenv("GEMINI_MODEL") or os.getenv("LLM_MODEL") or "").strip())
+    last: Exception | None = None
+    tried: list[str] = []
+    discovered = False
+    index = 0
+    while index < len(models):
+        name = models[index]
+        index += 1
+        if not name or name in tried:
+            continue
+        tried.append(name)
+        for attempt in range(2):
+            try:
+                body = {
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": user}]}],
+                    "generationConfig": {"temperature": 0, "responseMimeType": "application/json", "maxOutputTokens": 4000},
+                }
+                response = httpx.post(f"{GEMINI_API}/models/{name}:generateContent", json=body,
+                                      headers={"x-goog-api-key": api_key}, timeout=60)
+                if response.status_code >= 400:
+                    raise RuntimeError(f"HTTP {response.status_code} {response.text[:120]}")
+                parts = (response.json().get("candidates") or [{}])[0].get("content", {}).get("parts") or []
+                raw = "".join(str(part.get("text", "")) for part in parts)
+                return ResumeAnalysis.model_validate_json(_clean_json_text(raw)).model_dump()
+            except Exception as exc:
+                logger.warning("Resume analysis with %s failed: %s", name, exc)
+                last = exc
+                if attempt == 0 and any(code in str(exc) for code in ("429", "503")):
+                    import time
+                    time.sleep(2)
+                    continue
+                break
+        if index >= len(models) and not discovered:
+            discovered = True
+            try:
+                listing = httpx.get(f"{GEMINI_API}/models", params={"pageSize": 200}, headers={"x-goog-api-key": api_key}, timeout=15).json()
+                for item in listing.get("models", []):
+                    mid = str(item.get("name", "")).removeprefix("models/")
+                    if "generateContent" in item.get("supportedGenerationMethods", []) and "flash" in mid \
+                            and not any(bad in mid for bad in ("tts", "image", "audio", "live", "embedding", "robotics")) and mid not in tried:
+                        models.append(mid)
+            except Exception as list_err:
+                logger.warning("Could not list Gemini models: %s", list_err)
+    raise RuntimeError(f"Gemini did not answer (tried {', '.join(tried[:6])}): {str(last)[:160]}")
+
+
 def analyze_resume_with_llm(
     resume_text: str,
     target_role: str,
@@ -185,6 +242,12 @@ Rules:
    projects or skills from the resume. Each has a short topic label and an
    "ideal" reference answer of at most 3 sentences.
 """
+
+    if provider == "gemini":
+        return _gemini_native(
+            api_key, system_prompt,
+            f"Target job role: {target_role.strip()}\n\nAnalyze this resume:\n<resume>\n{bounded_resume_text}\n</resume>",
+        )
 
     messages = [
         {"role": "system", "content": system_prompt},

@@ -131,6 +131,9 @@ async def analyze_resume(
                 status_code=502,
                 detail=f"Resume analysis service error: {getattr(exc, 'message', str(exc))}",
             ) from exc
+        except RuntimeError as exc:
+            logger.exception("AI resume analysis failed.")
+            raise HTTPException(status_code=502, detail=f"Resume analysis service error: {str(exc)[:200]}") from exc
         except ValueError as exc:
             raise HTTPException(
                 status_code=422,
