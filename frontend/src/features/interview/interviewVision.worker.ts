@@ -29,7 +29,7 @@ let lastBody: { body: UpperBody; ts: number } | null = null;
 let nextLightAt = 0;
 let baseline: Baseline = DEFAULT_BASELINE;
 let calibrated = false;
-let calibration: { until: number; yaw: number[]; pitch: number[]; gx: number[]; gy: number[]; neck: number[]; width: number[]; tilt: number[] } | null = null;
+let calibration: { until: number; durationMs: number; yaw: number[]; pitch: number[]; gx: number[]; gy: number[]; neck: number[]; width: number[]; tilt: number[] } | null = null;
 let attire: { frames: number; skin: Rgb[]; clothes: Rgb[] } | null = null;
 
 const smoothEyeContact = smoothCue<FaceCues["eyeContact"]>("no-face", 240);
@@ -187,7 +187,7 @@ function finishCalibration() {
   if (!calibration) return;
   const c = calibration;
   calibration = null;
-  const ok = c.yaw.length >= 10 && c.gx.length >= 10;
+  const ok = c.yaw.length >= 6 && c.gx.length >= 6;
   if (ok) {
     baseline = {
       yaw: median(c.yaw), pitch: median(c.pitch), gazeX: median(c.gx), gazeY: median(c.gy),
@@ -233,7 +233,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     return;
   }
   if (request.type === "calibrate") {
-    calibration = { until: performance.now() + request.durationMs, yaw: [], pitch: [], gx: [], gy: [], neck: [], width: [], tilt: [] };
+    calibration = { until: 0, durationMs: request.durationMs, yaw: [], pitch: [], gx: [], gy: [], neck: [], width: [], tilt: [] };
     return;
   }
   if (request.type === "attire") {
@@ -252,6 +252,8 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     const blendshapes = Object.fromEntries(categories.map(({ categoryName, score }) => [categoryName, score]));
     const cues = classifyFaceCues(landmarks, aspectRatio, blendshapes);
     const headPose = landmarks ? headPoseFromMatrix(result.facialTransformationMatrixes?.[0]?.data) : undefined;
+    // The worker and the page have different clocks, so the window is measured on the frame timestamps.
+    if (calibration && calibration.until === 0) calibration.until = ts + calibration.durationMs;
     if (calibration && headPose && cues.gaze) {
       calibration.yaw.push(headPose.yaw);
       calibration.pitch.push(headPose.pitch);
