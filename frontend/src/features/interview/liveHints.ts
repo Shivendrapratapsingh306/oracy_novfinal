@@ -31,7 +31,6 @@ export function pickHint(input: HintInputs): Hint | null {
   if (noFace) candidates.push({ id: "framing", text: "Move back into the camera view" });
   if (metrics?.pace_band === "too-fast" && metrics.rolling_wpm) candidates.push({ id: "pace-fast", text: `Slow down a little (${metrics.rolling_wpm} wpm)` });
   if (metrics?.pace_band === "too-slow" && metrics.rolling_wpm && metrics.words.length) candidates.push({ id: "pace-slow", text: "Keep the answer flowing; plan your next point" });
-  if (input.recentFillers >= 2) candidates.push({ id: "fillers", text: "Try a short pause instead of “um”" });
   if (away) candidates.push({ id: "eyes", text: "Look at the camera" });
   if (slouching) candidates.push({ id: "posture", text: "Sit up a little" });
   if (fidgety) candidates.push({ id: "hands", text: "Rest your hands for a moment" });

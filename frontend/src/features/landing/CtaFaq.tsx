@@ -8,7 +8,7 @@ import { siteConfig } from "@/lib/site";
 
 const faqs = [
   { q: "Is ORACY live today?", a: "ORACY is in active development. Sign-in is stored locally, and the scores, charts and analysis shown are not results from completed interviews." },
-  { q: "What will ORACY analyse?", a: "The plan covers your resume, the content of your answers, your speech (pace, pauses, filler words) and your on-camera presence (posture, gaze, movement, framing)." },
+  { q: "What will ORACY analyse?", a: "The plan covers your resume, the content of your answers, your speech (pace, pauses, crutch words) and your on-camera presence (posture, gaze, movement, framing)." },
   { q: "How accurate are the posture and gaze measures?", a: "They are estimates and can be affected by lighting, camera angle and individual differences. They are meant as practice hints, never as judgments of personality or employability." },
   { q: "How is the readiness score calculated?", a: "The score is designed to show the evidence behind each component. The scoring weights have not been validated, and the figures shown are not generated from completed interviews." },
   { q: "What happens to my resume and recordings?", a: "Nothing is uploaded or recorded. Your files stay on your device, and you can remove any locally saved profile data in Settings." },

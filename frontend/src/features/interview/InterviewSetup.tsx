@@ -235,7 +235,7 @@ export function InterviewSetup() {
           <div className="rounded-2xl border border-line bg-card p-5">
             <h3 className="font-display text-base text-ink">Interview with Camera</h3>
             <p className="mt-1.5 text-xs text-ink/70 leading-relaxed">
-              Maya, an AI interviewer, talks with you in real time. Live tracking covers eye contact, posture, movement, expressions, voice pitch, pace and filler words, plus an outfit colour tip before you start.
+              Maya, an AI interviewer, talks with you in real time. Live tracking covers eye contact, posture, movement, expressions, voice pitch, pace and crutch words, plus an outfit colour tip before you start.
             </p>
           </div>
         </aside>

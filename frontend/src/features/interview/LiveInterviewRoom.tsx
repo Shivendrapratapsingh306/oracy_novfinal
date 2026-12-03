@@ -324,7 +324,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             <Gauge label="Pace" value={metrics?.rolling_wpm != null ? `${metrics.rolling_wpm}` : "—"} hint={paceText ? `${paceText} · wpm` : "words per minute"} tone={paceTone} />
             <Gauge label="Eye contact (15 s)" value={eyePct != null ? `${eyePct}%` : "—"} hint={calibrated ? "calibrated estimate" : "estimate"} tone={eyePct == null ? "idle" : eyePct >= 60 ? "good" : "adjust"} />
             <Gauge label="Upright posture" value={uprightPct != null ? `${uprightPct}%` : "—"} tone={uprightPct == null ? "idle" : uprightPct >= 70 ? "good" : "adjust"} />
-            <Gauge label="Fillers this answer" value={answer ? `${answer.fillers}` : "0"} hint={answer?.crutches ? `${answer.crutches} crutch words` : "um, uh…"} tone={answer && answer.fillers >= 3 ? "adjust" : "idle"} />
+            <Gauge label="Crutch words" value={answer ? `${answer.crutches}` : "0"} hint="like, basically…" tone={answer && answer.crutches >= 3 ? "adjust" : "idle"} />
             <Gauge label="Pitch" value={metrics?.pitch?.median_hz ? `${metrics.pitch.median_hz} Hz` : "—"} hint={metrics?.pitch?.range_st != null ? `${metrics.pitch.range_st} semitone range${metrics.pitch.monotone ? " · flat" : ""}` : "voice"} tone={metrics?.pitch?.monotone ? "adjust" : "idle"} />
             <Gauge label="Expression" value={smilePct != null ? `${smilePct}%` : "—"} hint={`smiling${fidgetPct != null && fidgetPct > 30 ? " · busy hands" : ""}`} />
           </section>

@@ -47,7 +47,6 @@ export function InterviewHistory() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Trend label="Overall practice score" values={oldestFirst.map((s) => s.overall)} better="up" />
         <Trend label="Eye contact" values={oldestFirst.map((s) => s.eye_contact_percent)} unit="%" better="up" />
-        <Trend label="Fillers per 100 words" values={oldestFirst.map((s) => s.fillers_per_100_words)} better="down" />
         <Trend label="Pace (wpm)" values={oldestFirst.map((s) => s.wpm)} better="range" />
       </div>
       <ul className="mt-4 divide-y divide-line">

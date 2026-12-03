@@ -45,17 +45,17 @@ function Scorecard({ stats }: { stats: InterviewReportStats }) {
 
       <section className="rounded-2xl border border-line bg-paper p-5" aria-labelledby="speech-score-title">
         <h3 id="speech-score-title" className="font-display text-2xl">Speech analysis</h3>
-        <p className="mt-1 text-xs text-mute">Pace, filler frequency, and pauses</p>
+        <p className="mt-1 text-xs text-mute">Pace, crutch words, and pauses</p>
         <Score value={speech.score} />
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
           <div><dt className="text-mute">Average pace</dt><dd className="font-medium">{speech.wpm == null ? "—" : `${speech.wpm} wpm`}</dd></div>
-          <div><dt className="text-mute">Filler words</dt><dd className="font-medium">{speech.words || speech.fillers ? speech.fillers : "—"}</dd></div>
+          <div><dt className="text-mute">Crutch words</dt><dd className="font-medium">{speech.words ? (stats.voice?.crutches ?? 0) : "—"}</dd></div>
           <div><dt className="text-mute">Long pauses</dt><dd className="font-medium">{speech.words ? speech.pauses : "—"}</dd></div>
           <div><dt className="text-mute">Possible grammar issues</dt><dd className="font-medium">{speech.words ? speech.grammar_count : "—"}</dd></div>
         </dl>
-        {speech.top_fillers.length > 0 && <p className="mt-4 text-xs text-mute">Common fillers · {speech.top_fillers.map((item) => `${item.word} ×${item.count}`).join(" · ")}</p>}
+        {(stats.voice?.top_crutches?.length ?? 0) > 0 && <p className="mt-4 text-xs text-mute">Common crutch words · {stats.voice!.top_crutches.map((item) => `${item.word} ×${item.count}`).join(" · ")}</p>}
         {speech.tones.length > 0 && <p className="mt-2 text-xs text-mute">Vocal tone · {speech.tones.map((tone) => `${tone.label} ${tone.percent}%`).join(" · ")} across {speech.tone_windows} speech {speech.tone_windows === 1 ? "sample" : "samples"}</p>}
-        <p className="mt-2 text-xs text-mute">{speech.words} recognized words · {formatInterviewTime(speech.answer_ms)} answer time{speech.fillers_per_100_words == null ? "" : ` · ${speech.fillers_per_100_words} fillers per 100 words`}</p>
+        <p className="mt-2 text-xs text-mute">{speech.words} recognized words · {formatInterviewTime(speech.answer_ms)} answer time</p>
       </section>
     </div>
   );
@@ -153,7 +153,7 @@ export function InterviewReportPanel({ report, attire, onPracticeAgain }: { repo
               <p className="mt-2 text-sm text-mute">{answer.words ? [
                 `${answer.words} words`, formatInterviewTime(answer.answer_ms),
                 answer.wpm == null ? null : `${answer.wpm} wpm`,
-                `${answer.fillers} ${answer.fillers === 1 ? "filler" : "fillers"}`,
+                answer.crutches ? `${answer.crutches} crutch ${answer.crutches === 1 ? "word" : "words"}` : null,
                 `${answer.grammar_count} grammar ${answer.grammar_count === 1 ? "flag" : "flags"}`,
                 answer.tone ? `${answer.tone} tone` : null,
                 answer.pace_band === "too-fast" ? "too fast" : answer.pace_band === "too-slow" ? "too slow" : null,
