@@ -1,0 +1,91 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+// Slow, domain-warped colour clouds in very light blues. Kept pale so dark text always stays readable.
+const FRAG = `precision mediump float;
+uniform vec2 r;uniform float t;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p*=2.02;a*=.5;}return v;}
+void main(){
+  vec2 uv=gl_FragCoord.xy/r.xy;uv.x*=r.x/r.y;
+  vec2 q=vec2(fbm(uv*1.4+t*.035),fbm(uv*1.4+vec2(5.2,1.3)-t*.03));
+  float f=fbm(uv*1.2+2.2*q+vec2(t*.02,-t*.015));
+  vec3 base=vec3(.969,.976,.988);
+  vec3 sky=vec3(.875,.916,.992);
+  vec3 cobalt=vec3(.78,.84,.98);
+  vec3 c=mix(base,sky,smoothstep(.25,.7,f));
+  c=mix(c,cobalt,smoothstep(.55,.95,f)*.55);
+  gl_FragColor=vec4(c,1.);
+}`;
+
+/** A slow, live gradient behind the whole site, like a soft looping video. Paused when hidden, static for reduced motion. */
+export function LiveBackground() {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+    if (!gl) return;
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
+    };
+    const vs = compile(gl.VERTEX_SHADER, VERT), fs = compile(gl.FRAGMENT_SHADER, FRAG);
+    if (!vs || !fs) return;
+    const program = gl.createProgram()!;
+    gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const uRes = gl.getUniformLocation(program, "r"), uTime = gl.getUniformLocation(program, "t");
+
+    const resize = () => {
+      const scale = 0.4; // low resolution is plenty for soft clouds and keeps it cheap
+      canvas.width = Math.max(2, Math.round(window.innerWidth * scale));
+      canvas.height = Math.max(2, Math.round(window.innerHeight * scale));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    let frame = 0, last = 0;
+    const draw = (now: number) => {
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform1f(uTime, now / 1000);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      if (now - last < 33) return; // about 30 frames per second
+      last = now;
+      draw(now);
+    };
+    if (reduce) draw(4000); else frame = requestAnimationFrame(loop);
+    const visibility = () => {
+      cancelAnimationFrame(frame);
+      if (!document.hidden && !reduce) frame = requestAnimationFrame(loop);
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", visibility);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    };
+  }, []);
+
+  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-30 h-full w-full bg-paper" />;
+}

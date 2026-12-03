@@ -1,5 +1,6 @@
 "use client";
 
+import { OrbHero } from "@/features/landing/OrbHero";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/Button";
@@ -41,7 +42,7 @@ export function OverviewPage() {
 
       {/* Welcome */}
       <section aria-labelledby="welcome" className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-white via-white to-surface p-6 shadow-card sm:p-8">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.8fr)_260px] lg:items-center">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.8fr)_190px_260px] lg:items-center">
           <div>
             <p className="text-sm font-medium text-cobalt">{greeting}</p>
             <h1 id="welcome" className="mt-1 font-display text-3xl leading-tight text-ink sm:text-5xl">Welcome back, {firstName}.</h1>
@@ -61,6 +62,8 @@ export function OverviewPage() {
               <p className="mt-4 text-xs text-sub">Your weakest skill appears here once you add skill gaps or complete an interview.</p>
             )}
           </div>
+
+          <div className="hidden lg:block"><OrbHero /></div>
 
           <div className="flex items-center justify-center lg:justify-end">
             <div className="w-full max-w-[240px] rounded-[28px] border border-line bg-white p-4 shadow-card">
