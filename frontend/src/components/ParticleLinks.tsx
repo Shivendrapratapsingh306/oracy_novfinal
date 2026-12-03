@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-interface Dot { x: number; y: number; vx: number; vy: number; r: number }
+interface Dot { x: number; y: number; vx: number; vy: number; r: number; ph: number }
 
 /** Floating dots joined by thin lines (a "links" particle network). Dots near the pointer reach out to it. Light on CPU, paused when hidden, still for reduced motion. */
 export function ParticleLinks() {
@@ -22,22 +22,27 @@ export function ParticleLinks() {
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(150, Math.round((w * h) / 9000));
+      const count = Math.min(220, Math.round((w * h) / 5200));
       dots = Array.from({ length: count }, () => ({
         x: Math.random() * w, y: Math.random() * h,
-        vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5, r: 1.3 + Math.random() * 1.8,
+        vx: (Math.random() - 0.5) * 22, vy: (Math.random() - 0.5) * 22, r: 1.2 + Math.random() * 1.7, ph: Math.random() * 6.28,
       }));
     };
 
-    const draw = () => {
+    let last = 0;
+    const draw = (now = 0) => {
+      const dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+      last = now;
       ctx.clearRect(0, 0, w, h);
       const dark = document.documentElement.dataset.theme === "dark";
       const rgb = dark ? "160,190,255" : "40,95,232";
       for (const d of dots) {
         if (!reduce) {
-          d.x += d.vx; d.y += d.vy;
-          if (d.x < 0 || d.x > w) d.vx *= -1;
-          if (d.y < 0 || d.y > h) d.vy *= -1;
+          // px per second, so speed is the same at any frame rate, plus a slow sideways sway for a floating feel
+          d.x += (d.vx + Math.sin(now / 1800 + d.ph) * 6) * dt;
+          d.y += (d.vy + Math.cos(now / 2300 + d.ph) * 6) * dt;
+          if (d.x < -10) d.x = w + 10; else if (d.x > w + 10) d.x = -10;
+          if (d.y < -10) d.y = h + 10; else if (d.y > h + 10) d.y = -10;
         }
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
@@ -48,7 +53,7 @@ export function ParticleLinks() {
         for (let j = i + 1; j < dots.length; j++) {
           const dist = Math.hypot(dots[i].x - dots[j].x, dots[i].y - dots[j].y);
           if (dist < LINK) {
-            ctx.strokeStyle = `rgba(${rgb},${(1 - dist / LINK) * (dark ? 0.55 : 0.4)})`;
+            ctx.strokeStyle = `rgba(${rgb},${(1 - dist / LINK) * (dark ? 0.45 : 0.3)})`;
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(dots[i].x, dots[i].y); ctx.lineTo(dots[j].x, dots[j].y); ctx.stroke();
           }
@@ -61,9 +66,9 @@ export function ParticleLinks() {
       }
     };
 
-    const loop = () => {
+    const loop = (now: number) => {
       if (!running) return;
-      draw();
+      draw(now);
       frame = requestAnimationFrame(loop);
     };
     const onMove = (e: PointerEvent) => { pointer.x = e.clientX; pointer.y = e.clientY; };
@@ -71,6 +76,7 @@ export function ParticleLinks() {
     const onVisibility = () => {
       cancelAnimationFrame(frame);
       running = !document.hidden && !reduce;
+      last = 0;
       if (running) frame = requestAnimationFrame(loop);
     };
 
@@ -79,7 +85,8 @@ export function ParticleLinks() {
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
-    if (reduce) { draw(); window.addEventListener("themechange", draw); } else frame = requestAnimationFrame(loop);
+    const redraw = () => draw();
+    if (reduce) { draw(); window.addEventListener("themechange", redraw); } else frame = requestAnimationFrame(loop);
     return () => {
       running = false;
       cancelAnimationFrame(frame);
@@ -87,7 +94,7 @@ export function ParticleLinks() {
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("themechange", draw);
+      window.removeEventListener("themechange", redraw);
     };
   }, []);
 

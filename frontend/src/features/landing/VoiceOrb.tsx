@@ -66,7 +66,7 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
     if (group.current) {
       group.current.rotation.y += ((p.x * 0.45 + scroll * 1.1 + drag.current.y) - group.current.rotation.y) * Math.min(1, delta * 4);
       group.current.rotation.x += ((-p.y * 0.3 + drag.current.x) - group.current.rotation.x) * Math.min(1, delta * 4);
-      group.current.position.y = Math.sin(t * 0.5) * 0.04 - scroll * 0.18;
+      group.current.position.y = Math.sin(t * 0.5) * 0.07 - scroll * 0.18;
     }
     camera.position.x = Math.sin(t * 0.12) * 0.18;
     camera.position.z = 4.3 + scroll * 0.7;

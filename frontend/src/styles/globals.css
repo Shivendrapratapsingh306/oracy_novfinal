@@ -178,3 +178,11 @@ details > summary::-webkit-details-marker { display: none; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-stopped { overflow: hidden; }
+
+@keyframes orb-shadow {
+  0%, 100% { transform: scale(0.95, 0.95); opacity: 0.88; }
+  25% { transform: scale(0.86, 0.82); opacity: 0.68; }
+  75% { transform: scale(1, 1); opacity: 1; }
+}
+.orb-shadow { animation: orb-shadow 12.566s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .orb-shadow { animation: none; } }

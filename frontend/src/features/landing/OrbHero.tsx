@@ -44,7 +44,9 @@ export function OrbHero() {
 
   return (
     <div ref={box} role="img" aria-label="An interactive 3D sphere. Drag it to turn it; it also ripples as you move your pointer" className="relative mx-auto aspect-square w-full max-w-[560px]">
-      <div className="absolute inset-x-[18%] bottom-[2%] h-[7%] rounded-full bg-ink/20 blur-2xl" aria-hidden="true" />
+      {/* Ground shadow: a wide soft layer and a tight dark core under the ball. It shrinks and fades a little as the ball floats up. */}
+      <div className="orb-shadow absolute inset-x-[16%] bottom-[1%] h-[11%] rounded-[50%] bg-black/55 blur-2xl" aria-hidden="true" />
+      <div className="orb-shadow absolute inset-x-[27%] bottom-[5%] h-[5%] rounded-[50%] bg-black/80 blur-lg" aria-hidden="true" />
       <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}><Poster /></div>
       {enabled && (
         <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}>
