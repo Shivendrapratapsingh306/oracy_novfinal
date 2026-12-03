@@ -227,8 +227,7 @@ export function InterviewSetup() {
           <div>
             <h2 className="font-display text-title">AI resume analysis</h2>
             <p className="mt-3 text-sm leading-relaxed text-ink/65">
-              Choose from {roles.join(", ")}. With AI configured, extracted resume text is sent to Google Gemini / OpenAI, and other roles are also supported. API:{" "}
-              <code className="font-mono text-cobalt">{siteConfig.apiBaseUrl}</code>.
+              Choose from {roles.join(", ")}. With AI configured, extracted resume text is sent to Google Gemini / OpenAI, and other roles are also supported.
             </p>
           </div>
 

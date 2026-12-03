@@ -40,7 +40,7 @@ export function OverviewPage() {
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {/* Welcome */}
-      <section aria-labelledby="welcome" className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-white via-white to-surface p-6 shadow-card sm:p-8">
+      <section aria-labelledby="welcome" className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-card via-card to-surface p-6 shadow-card sm:p-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.8fr)_260px] lg:items-center">
           <div>
             <p className="text-sm font-medium text-cobalt">{greeting}</p>
@@ -115,7 +115,7 @@ export function OverviewPage() {
         </Card>
 
         {/* Next best action */}
-        <section aria-labelledby="next-h" className="min-w-0 rounded-2xl border border-cobalt/20 bg-gradient-to-br from-surface to-white p-5 shadow-card sm:p-6 lg:col-span-7">
+        <section aria-labelledby="next-h" className="min-w-0 rounded-2xl border border-cobalt/20 bg-gradient-to-br from-surface to-card p-5 shadow-card sm:p-6 lg:col-span-7">
           <CardHeader id="next-h" title="Your next step" />
           <div className="flex items-start gap-4">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cobalt text-onaccent shadow-lift"><Icon name="sparkle" /></span>
