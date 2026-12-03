@@ -55,10 +55,14 @@ export function useOfflineInterviewer() {
     synthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "en-US";
-    utterance.rate = 0.97;
+    utterance.rate = 1; // other rates make some engines crackle
     const voices = synthesis.getVoices();
-    utterance.voice = voices.find((voice) => /natural|neural|google us english|samantha|zira|aria/i.test(voice.name) && voice.lang.startsWith("en"))
-      ?? voices.find((voice) => voice.lang.startsWith("en")) ?? null;
+    // Prefer voices installed on the device: streamed (network) voices such as "Google US English" stutter and crackle.
+    const english = voices.filter((voice) => voice.lang.startsWith("en"));
+    const local = english.filter((voice) => voice.localService);
+    const good = /natural|neural|samantha|zira|aria|jenny|ava|alex/i;
+    utterance.voice = local.find((voice) => good.test(voice.name)) ?? local.find((voice) => /en-(us|in|gb)/i.test(voice.lang))
+      ?? local[0] ?? english.find((voice) => good.test(voice.name)) ?? english[0] ?? null;
     let finished = false;
     const finish = () => {
       if (finished) return;

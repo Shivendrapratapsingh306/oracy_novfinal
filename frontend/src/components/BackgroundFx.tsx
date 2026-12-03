@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { siteConfig } from "@/lib/site";
 
@@ -10,11 +11,14 @@ const ParticleLinks = dynamic(() => import("@/components/ParticleLinks").then((m
 const SmoothScroll = dynamic(() => import("@/components/SmoothScroll").then((m) => m.SmoothScroll), { ssr: false });
 
 export function BackgroundFx() {
+  const pathname = usePathname();
+  // The live interview needs every bit of CPU for audio, camera analysis and speech, so the decorative layers stay off there.
+  const quiet = pathname?.startsWith("/interview") ?? false;
   // Wake the free-tier API early so the first sign-in or resume upload does not wait for a cold start.
   useEffect(() => {
     fetch(`${siteConfig.apiBaseUrl}/health`, { cache: "no-store" }).catch(() => undefined);
   }, []);
-  return (
+  return quiet ? null : (
     <>
       <LiveBackground />
       <ParticleLinks />
