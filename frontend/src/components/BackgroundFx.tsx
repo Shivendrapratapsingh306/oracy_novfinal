@@ -13,7 +13,7 @@ const SmoothScroll = dynamic(() => import("@/components/SmoothScroll").then((m) 
 export function BackgroundFx() {
   const pathname = usePathname();
   // The live interview needs every bit of CPU for audio, camera analysis and speech, so the decorative layers stay off there.
-  const quiet = pathname?.startsWith("/interview") ?? false;
+  const quiet = (pathname?.startsWith("/interview") || pathname?.startsWith("/quiz") || pathname?.includes("/questionnaire")) ?? false;
   // Wake the free-tier API early so the first sign-in or resume upload does not wait for a cold start.
   useEffect(() => {
     fetch(`${siteConfig.apiBaseUrl}/health`, { cache: "no-store" }).catch(() => undefined);

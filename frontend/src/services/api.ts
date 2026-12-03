@@ -161,3 +161,14 @@ export async function saveAttireCheck(id: string, attire: object) {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(attire),
   }), "Saving the outfit check");
 }
+
+export async function createQuizRoom(payload: { mode: "proctor" | "participate"; count: number; name: string }) {
+  return jsonOrThrow<{ code: string; host_token: string; max_guests: number }>(await authFetch("/quiz/rooms", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  }), "Creating the quiz room");
+}
+
+export async function getQuizRoom(code: string) {
+  const response = await fetch(`${siteConfig.apiBaseUrl}/quiz/rooms/${encodeURIComponent(code.toUpperCase())}`, { cache: "no-store" });
+  return jsonOrThrow<{ code: string; mode: string; count: number; host_name: string; guests: number; full: boolean; started: boolean }>(response, "Opening the quiz room");
+}

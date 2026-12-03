@@ -1,15 +1,36 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { Badge, Card, PageHeader, SelectField } from "@/components/dashboard/ui";
 import { QUESTION_BANK, SUBJECTS, generateQuiz, topicsOf, type QuizQuestion, type Subject } from "./questionBank";
 import { QuizRoom } from "./QuizRoom";
+import { createQuizRoom } from "@/services/api";
+import { useSession } from "@/hooks/useSession";
 
 const countOptions = [5, 10, 15, 20].map((n) => ({ value: String(n), label: `${n} questions` }));
 const subjectOptions = [{ value: "all", label: "All subjects" }, ...SUBJECTS.map((s) => ({ value: s, label: s }))];
 
 export function QuestionnairePage() {
+  const router = useRouter();
+  const session = useSession();
+  const [mode, setMode] = useState<"proctor" | "participate">("proctor");
+  const [groupCount, setGroupCount] = useState("10");
+  const [roomError, setRoomError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  async function openRoom() {
+    setCreating(true); setRoomError("");
+    try {
+      const room = await createQuizRoom({ mode, count: Number(groupCount), name: session?.name || "Host" });
+      sessionStorage.setItem(`oracy.quizhost.${room.code}`, room.host_token);
+      router.push(`/quiz/${room.code}`);
+    } catch (reason) {
+      setRoomError(reason instanceof Error ? reason.message : "Could not create the room.");
+      setCreating(false);
+    }
+  }
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
   const [count, setCount] = useState("10");
   const [pick, setPick] = useState("all");
@@ -35,6 +56,17 @@ export function QuestionnairePage() {
           <SelectField label="Length" options={countOptions} value={count} onChange={(e) => setCount(e.target.value)} />
           <Button onClick={() => setQuiz(generateQuiz(Number(count), pick === "all" ? undefined : (pick as Subject)))}>Generate quiz</Button>
         </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="font-display text-2xl">Group quiz with a link</h2>
+        <p className="mt-1 text-sm text-ink/70">Create a room, share the link with up to 5 people. Everyone joins with camera and microphone on. A look away, tab switch or phone is a warning; 3 warnings end that person&apos;s quiz.</p>
+        <div className="mt-4 flex flex-wrap items-end gap-4">
+          <SelectField label="Your role" options={[{ value: "proctor", label: "I proctor (watch everyone)" }, { value: "participate", label: "I take the quiz too" }]} value={mode} onChange={(e) => setMode(e.target.value as "proctor" | "participate")} />
+          <SelectField label="Length" options={countOptions} value={groupCount} onChange={(e) => setGroupCount(e.target.value)} />
+          <Button disabled={creating} onClick={() => void openRoom()}>{creating ? "Creating…" : "Create room link"}</Button>
+        </div>
+        {roomError && <p className="mt-3 text-sm text-bad">{roomError}</p>}
       </Card>
 
       <section aria-label="Question bank">

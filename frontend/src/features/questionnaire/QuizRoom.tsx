@@ -10,7 +10,13 @@ type Phase = "rules" | "live" | "done" | "terminated";
 const SECONDS_PER_QUESTION = 60;
 
 /** A proctored quiz: camera on, full screen, no tab switching, three warnings end it. */
-export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () => void }) {
+export interface QuizStatus { warnings: number; answered: number; finished: boolean; score: number; terminated: boolean; reason?: string }
+
+export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, startLabel = "Allow camera and start" }: {
+  quiz: QuizQuestion[]; onExit: () => void;
+  /** Camera (and mic) already opened by the group room; the room keeps ownership of it. */
+  stream?: MediaStream; strict?: boolean; onStatus?: (status: QuizStatus) => void; startLabel?: string;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream>();
   const [phase, setPhase] = useState<Phase>("rules");
@@ -20,13 +26,13 @@ export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () =>
   const [left, setLeft] = useState(quiz.length * SECONDS_PER_QUESTION);
 
   const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+    if (!stream) streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = undefined;
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-  }, []);
+  }, [stream]);
 
   const finish = useCallback((next: Phase) => { stopCamera(); setPhase(next); }, [stopCamera]);
-  const proctor = useProctor(videoRef, phase === "live", () => finish("terminated"));
+  const proctor = useProctor(videoRef, phase === "live", () => finish("terminated"), strict);
 
   useEffect(() => stopCamera, [stopCamera]);
 
@@ -49,12 +55,15 @@ export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () =>
   async function begin() {
     setError("");
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot open the camera. Use Chrome or Edge.");
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
-      streamRef.current = stream;
+      let media = stream;
+      if (!media) {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot open the camera. Use Chrome or Edge.");
+        media = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+      }
+      streamRef.current = media;
       setPhase("live");
       await new Promise((resolve) => window.setTimeout(resolve, 50));
-      if (videoRef.current) { videoRef.current.srcObject = stream; await videoRef.current.play().catch(() => undefined); }
+      if (videoRef.current) { videoRef.current.srcObject = media; await videoRef.current.play().catch(() => undefined); }
       await document.documentElement.requestFullscreen().catch(() => undefined);
     } catch (reason) {
       stopCamera();
@@ -65,6 +74,16 @@ export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () =>
   }
 
   const score = quiz.reduce((sum, item, i) => sum + (answers[i] === item.answer ? 1 : 0), 0);
+
+  // Tell the group room (and so the proctor) how this person is doing.
+  const onStatusRef = useRef(onStatus);
+  onStatusRef.current = onStatus;
+  useEffect(() => {
+    onStatusRef.current?.({
+      warnings: proctor.warnings.length, answered: Object.keys(answers).length, finished: phase === "done" || phase === "terminated",
+      score, terminated: phase === "terminated", reason: proctor.warnings[proctor.warnings.length - 1]?.reason,
+    });
+  }, [proctor.warnings, answers, phase, score]);
   const mm = String(Math.max(0, Math.floor(left / 60))).padStart(2, "0");
   const ss = String(Math.max(0, left % 60)).padStart(2, "0");
   const question = quiz[index];
@@ -82,7 +101,7 @@ export function QuizRoom({ quiz, onExit }: { quiz: QuizQuestion[]; onExit: () =>
           <li>Sit in good light, face the screen, and keep your phone away.</li>
         </ul>
         {error && <div className="mt-4"><Notice tone="bad">{error}</Notice></div>}
-        <div className="mt-6 flex gap-3"><Button onClick={() => void begin()}>Allow camera and start</Button><Button variant="ghost" onClick={onExit}>Cancel</Button></div>
+        <div className="mt-6 flex gap-3"><Button onClick={() => void begin()}>{startLabel}</Button><Button variant="ghost" onClick={onExit}>Cancel</Button></div>
       </Card>
     );
   }
