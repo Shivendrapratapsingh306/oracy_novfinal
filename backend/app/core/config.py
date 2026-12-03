@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     interview_model_cache: Path = _BACKEND_ENV.parent / "models_cache"
     interview_llm_model: str | None = None
     interview_prewarm_models: bool = True
+    interview_tone_enabled: bool = True
     interview_max_minutes: int = 20
     interview_target_minutes: int = 15
 

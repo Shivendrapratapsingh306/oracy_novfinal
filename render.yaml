@@ -1,0 +1,15 @@
+# Render Blueprint: free backend for Oracy. In Render: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: oracy-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile.render
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true

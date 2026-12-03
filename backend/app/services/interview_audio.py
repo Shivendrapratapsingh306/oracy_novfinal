@@ -172,7 +172,7 @@ class AudioAnalysis:
         )
 
     def vocal_tone(self, pcm: bytes, words: list[Word], start_ms: int):
-        if self.tone_failed or not words:
+        if self.tone_failed or not words or not settings.interview_tone_enabled:
             return None
         speech_start = max(0, words[0].start_ms - start_ms - 80) * 32
         speech_end = (words[-1].end_ms - start_ms + 80) * 32

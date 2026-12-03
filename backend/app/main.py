@@ -16,7 +16,8 @@ logging.basicConfig(level=settings.log_level.upper(), format="%(levelname)s %(na
 
 async def warm_interview_models():
     await asyncio.to_thread(models.warm, "speech")
-    await asyncio.to_thread(models.warm, "tone")
+    if settings.interview_tone_enabled:
+        await asyncio.to_thread(models.warm, "tone")
 
 
 @asynccontextmanager
