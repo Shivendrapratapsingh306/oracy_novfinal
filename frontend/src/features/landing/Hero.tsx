@@ -3,7 +3,8 @@ import { Container } from "@/components/Container";
 import { ArrowRight } from "@/components/Icons";
 import { Reveal, SplitText } from "@/components/Reveal";
 import { StartLink } from "@/components/StartLink";
-import { HeroDashboard } from "@/features/landing/HeroDashboard";
+import { Magnetic } from "@/components/Magnetic";
+import { OrbHero } from "@/features/landing/OrbHero";
 
 export function Hero() {
   return (
@@ -19,9 +20,11 @@ export function Hero() {
               Upload your resume, practise with questions built around you, and get clear feedback on your answers, your voice and your presence.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
-              <StartLink className="px-8 py-4 text-base">
-                Start Your Interview <ArrowRight />
-              </StartLink>
+              <Magnetic>
+                <StartLink className="px-8 py-4 text-base">
+                  Start Your Interview <ArrowRight />
+                </StartLink>
+              </Magnetic>
               <ButtonLink href="/#how-it-works" variant="outline" className="px-8 py-4 text-base">
                 See how it works
               </ButtonLink>
@@ -38,7 +41,7 @@ export function Hero() {
         </div>
 
         <Reveal className="lg:col-span-5 lg:pl-6" variant="scale" delay={200}>
-          <HeroDashboard />
+          <OrbHero />
         </Reveal>
       </Container>
 
