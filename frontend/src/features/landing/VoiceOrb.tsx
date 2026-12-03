@@ -17,7 +17,7 @@ function Studio() {
   return null;
 }
 
-function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number; cx: number; cy: number }>; intro: boolean; onImpact?: () => void }) {
+function Orb({ pointer, intro, split, onImpact }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number; cx: number; cy: number }>; intro: boolean; split: boolean; onImpact?: () => void }) {
   const group = useRef<THREE.Group>(null);
   const drag = useRef({ x: 0, y: 0, active: false });
   const { gl } = useThree();
@@ -40,6 +40,7 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
     return () => { el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
   }, [gl]);
   const mesh = useRef<THREE.Mesh>(null);
+  const miniGeometry = useMemo(() => new THREE.SphereGeometry(1, 48, 32), []);
   const geometry = useMemo(() => new THREE.SphereGeometry(1, 72, 48), []);
   const base = useMemo(() => Float32Array.from(geometry.attributes.position.array as ArrayLike<number>), [geometry]);
   const energy = useRef(0);
@@ -47,6 +48,10 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
 
   // Intro drop: the ball falls from above the frame, lands with a squash, bounces once or twice, then settles into the usual float.
   const phys = useRef({ y: intro ? 3.6 : 0, vy: 0, wait: 0.45, done: !intro, bounces: 0, sq: 0, sqv: 0, blend: intro ? 0 : 1 });
+  // Split: the ball divides into three small feature orbs (positions match the labels in OrbHero), then they merge back.
+  const MINI = [{ x: -0.78, y: -0.1, color: "#6f93f3" }, { x: 0, y: 0.42, color: "#7aa6ff" }, { x: 0.78, y: -0.1, color: "#5f86ea" }];
+  const minis = useRef<(THREE.Mesh | null)[]>([]);
+  const spring = useRef({ x: 0, v: 0 });
   const pull = useRef({ dir: new THREE.Vector3(0, 0, 1), strength: 0 });
   const tmp = useMemo(() => ({ target: new THREE.Vector3(), local: new THREE.Vector3(), inv: new THREE.Quaternion() }), []);
 
@@ -54,6 +59,7 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
     const t = clock.getElapsedTime();
     const p = pointer.current;
     const ease = Math.min(1, delta * 4);
+    const dt = Math.min(delta, 0.05);
     energy.current += (Math.min(1, p.energy) - energy.current) * Math.min(1, delta * 3);
     p.energy *= 0.94;
 
@@ -63,7 +69,6 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
       group.current.rotation.y += ((p.x * 0.45 + scroll * 1.1 + drag.current.y) - group.current.rotation.y) * ease;
       group.current.rotation.x += ((-p.y * 0.3 + drag.current.x) - group.current.rotation.x) * ease;
       const f = phys.current;
-      const dt = Math.min(delta, 0.05);
       if (!f.done) {
         if (f.wait > 0) f.wait -= dt;
         else {
@@ -85,6 +90,27 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
       group.current.scale.set(1 + 0.16 * squash, 1 - 0.3 * squash, 1 + 0.16 * squash);
       group.current.position.y = f.y + (Math.sin(t * 0.5) * 0.07 - scroll * 0.18) * f.blend - 0.3 * squash;
     }
+
+    // Spring toward split (1) or joined (0); a little overshoot makes the pieces pop apart and snap back together.
+    const sp = spring.current;
+    sp.v += ((split ? 1 : 0) - sp.x) * 90 * dt - sp.v * 9.5 * dt;
+    sp.x += sp.v * dt;
+    const k = Math.max(0, sp.x);
+    const sm = (a: number, b: number, v: number) => { const q = Math.min(1, Math.max(0, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+    if (group.current) {
+      const m = 1 - sm(0, 0.5, k);
+      group.current.scale.multiplyScalar(Math.max(0.0001, m));
+      group.current.visible = m > 0.01;
+    }
+    MINI.forEach((m, i) => {
+      const mesh = minis.current[i];
+      if (!mesh) return;
+      const bob = Math.sin(t * 1.2 + i * 2.1) * 0.035;
+      mesh.visible = k > 0.02;
+      mesh.position.set(m.x * k, m.y * k + bob * k, 0);
+      mesh.scale.setScalar(0.36 * sm(0.05, 0.6, k) + 0.0001);
+      mesh.rotation.y = t * 0.5 + i;
+    });
 
     // Where is the cursor relative to the ball? It pulls the nearest side of the surface toward itself, smoothly.
     const rect = gl.domElement.getBoundingClientRect();
@@ -122,15 +148,22 @@ function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x
   });
 
   return (
+    <>
     <group ref={group}>
       <mesh ref={mesh} geometry={geometry}>
         <meshPhysicalMaterial color="#6f93f3" metalness={0.9} roughness={0.16} clearcoat={0.7} clearcoatRoughness={0.2} envMapIntensity={1.2} />
       </mesh>
     </group>
+    {MINI.map((m, i) => (
+      <mesh key={i} ref={(el) => { minis.current[i] = el; }} visible={false} geometry={miniGeometry}>
+        <meshPhysicalMaterial color={m.color} metalness={0.9} roughness={0.16} clearcoat={0.7} clearcoatRoughness={0.2} envMapIntensity={1.2} />
+      </mesh>
+    ))}
+    </>
   );
 }
 
-export default function VoiceOrb({ active, onReady, intro = false, onImpact }: { active: boolean; onReady: () => void; intro?: boolean; onImpact?: () => void }) {
+export default function VoiceOrb({ active, onReady, intro = false, split = false, onImpact }: { active: boolean; onReady: () => void; intro?: boolean; split?: boolean; onImpact?: () => void }) {
   const pointer = useRef({ x: 0, y: 0, energy: 0, cx: -9999, cy: -9999 });
 
   useEffect(() => {
@@ -159,7 +192,7 @@ export default function VoiceOrb({ active, onReady, intro = false, onImpact }: {
       <Studio />
       <directionalLight position={[3, 4, 3]} intensity={1.3} color="#ffffff" />
       <directionalLight position={[-4, -1, -2]} intensity={0.6} color="#9fb4ff" />
-      <Orb pointer={pointer} intro={intro} onImpact={onImpact} />
+      <Orb pointer={pointer} intro={intro} split={split} onImpact={onImpact} />
     </Canvas>
   );
 }
