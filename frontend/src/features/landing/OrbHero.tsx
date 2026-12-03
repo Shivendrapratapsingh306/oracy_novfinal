@@ -123,6 +123,7 @@ export function OrbHero() {
   const [masked, setMasked] = useState(false);
   const [split, setSplit] = useState(false);
   const splitBusy = useRef(false);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
   const timers = useRef<number[]>([]);
 
   /** Divide into three feature orbs, show them for 3 seconds, then join back into one. */
@@ -152,7 +153,14 @@ export function OrbHero() {
   }, []);
 
   return (
-    <div ref={box} role="img" aria-label="An interactive 3D sphere. Drag it to turn it. Right-click it to split it into three feature orbs: webcam interview, holistic analysis and resume analysis" style={{ containerType: "inline-size" }}
+    <div ref={box} role="img" aria-label="An interactive 3D sphere. Drag it to turn it. Click or right-click it to split it into three feature orbs: webcam interview, holistic analysis and resume analysis" style={{ containerType: "inline-size" }}
+      onPointerDown={(e) => { downAt.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerUp={(e) => {
+        const d = downAt.current;
+        downAt.current = null;
+        // A plain click (not a drag) on the ball splits it.
+        if (d && enabled && ready && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6 && e.button === 0) showFeatures();
+      }}
       onContextMenu={(e) => { if (enabled && ready) { e.preventDefault(); showFeatures(); } }}
       className={`relative mx-auto aspect-square w-full max-w-[560px] ${shake ? "orb-shake" : ""}`}>
       {intro && <Clouds fading={landed} />}
