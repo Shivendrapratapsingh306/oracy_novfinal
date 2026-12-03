@@ -128,6 +128,24 @@ export async function saveInterviewTranscript(id: string, turns: TranscriptTurn[
   }), "Saving the transcript");
 }
 
+export interface AnswerEvaluation {
+  available: boolean;
+  reason?: string;
+  score?: number;
+  verdict?: "Strong" | "Good" | "Needs improvement" | "Weak";
+  correct?: string;
+  missing?: string;
+  better_answer?: string;
+  follow_up?: string;
+}
+
+/** Instant AI feedback on one answer (available=false when the server has no AI key). */
+export async function evaluateAnswer(id: string, payload: { question: string; answer: string; kind: "technical" | "behavioural"; topic?: string }) {
+  return jsonOrThrow<AnswerEvaluation>(await authFetch(`/interviews/${encodeURIComponent(id)}/evaluate`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+  }), "Evaluating the answer");
+}
+
 export async function saveAttireCheck(id: string, attire: object) {
   return jsonOrThrow<void>(await authFetch(`/interviews/${encodeURIComponent(id)}/attire`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(attire),

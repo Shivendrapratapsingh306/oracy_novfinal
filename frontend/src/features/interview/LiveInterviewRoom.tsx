@@ -4,11 +4,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { useSession } from "@/hooks/useSession";
-import { saveAttireCheck, saveInterviewTranscript, type ResumeContext, type TranscriptTurn } from "@/services/api";
+import { evaluateAnswer, saveAttireCheck, saveInterviewTranscript, type ResumeContext, type TranscriptTurn } from "@/services/api";
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
-import { getQuestionsForRole } from "./interviewQuestions";
-import { pickTechnical, type TechQuestion } from "./technicalBank";
+import { FeedbackCards, type FeedbackItem } from "./FeedbackCards";
+import { buildAsks, type Ask, type InterviewType } from "./interviewPlan";
 import type { AttireResult, VisionFrame } from "./interviewProtocol";
 import { createHintScheduler, pickHint, type Hint } from "./liveHints";
 import { useCamera } from "./useCamera";
@@ -82,10 +82,13 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const [calibrated, setCalibrated] = useState(false);
   const [attire, setAttire] = useState<AttireResult>();
   const [aiCoaching, setAiCoaching] = useState(false);
-  const [technical, setTechnical] = useState(false);
-  const bank = useRef<TechQuestion[]>([]);
-  const [current, setCurrent] = useState<TechQuestion>();
+  const [type, setType] = useState<InterviewType>("mixed");
+  const asks = useRef<Ask[]>([]);
+  const currentAsk = useRef<Ask>();
+  const pending = useRef("");
+  const [current, setCurrent] = useState<Ask>();
   const [reveal, setReveal] = useState("");
+  const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [showHints, setShowHints] = useState(true);
   const [mode, setMode] = useState<Mode>("offline");
   const [interviewerSpeaking, setInterviewerSpeaking] = useState(false);
@@ -99,7 +102,6 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const questionIndex = useRef(-1);
   const speakingRef = useRef(false);
   const ended = useRef(false);
-  const questions = useMemo(() => getQuestionsForRole(role).map((item) => item.question), [role]);
   const live = state === "live";
 
   // Start the camera as soon as the room opens so the check can run.
@@ -138,8 +140,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const onInterviewerText = useCallback((text: string, isQuestion: boolean) => {
     setCaption(text);
     addTurn("interviewer", text);
-    const match = bank.current.find((item) => text.includes(item.q));
-    if (match) { setCurrent(match); setReveal(""); }
+    const match = asks.current.find((item) => text.includes(item.q));
+    if (match) { currentAsk.current = match; setCurrent(match); setReveal(""); }
     if (isQuestion) {
       questionIndex.current += 1;
       sessionRef.current.question(text);
@@ -192,15 +194,29 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     void saveInterviewTranscript(session.sessionId, all, mode).catch(() => undefined);
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  async function evaluateNow(ask: Ask, answer: string) {
+    const id = Date.now() + Math.random();
+    setFeedback((list) => [{ id, ask, status: "loading" as const }, ...list]);
+    try {
+      const result = await evaluateAnswer(sessionRef.current.sessionId, { question: ask.q, answer: answer.slice(0, 4000), kind: ask.kind, topic: ask.topic });
+      setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: result.available ? "done" as const : "off" as const, result } : item)));
+    } catch {
+      setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: "off" as const, result: { available: false, reason: "Feedback could not be loaded." } } : item)));
+    }
+  }
+
   async function startInterview() {
     ended.current = false;
     questionIndex.current = -1;
-    bank.current = technical ? pickTechnical(8) : [];
+    asks.current = buildAsks(type, role);
+    currentAsk.current = undefined;
+    pending.current = "";
+    setFeedback([]);
     setCurrent(undefined);
     setReveal("");
     setTurns([]);
     setCaption("");
-    const askList = technical ? bank.current.map((item) => item.q) : questions;
+    const askList = asks.current.map((item) => item.q);
     await session.start(role, aiCoaching, resume, (sessionId, microphone) => {
       if (attire && attire.verdict !== "no-person") {
         void saveAttireCheck(sessionId, {
@@ -226,10 +242,21 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           return;
         }
         setMode("offline");
-        offline.begin(technical ? "technical" : role, askList, {
+        offline.begin(type === "technical" ? "technical" : role, askList, {
           onInterviewerSpeaking,
           onInterviewerText,
-          answerWords: () => (sessionRef.current.answers[questionIndex.current]?.words ?? []).filter((word) => !word.filler).length,
+          answerWords: () => {
+            const spoken = sessionRef.current.peekAnswerText().split(" ").filter(Boolean).length;
+            return spoken || (sessionRef.current.answers[questionIndex.current]?.words ?? []).filter((word) => !word.filler).length;
+          },
+          onAnswerEnd: (movingOn) => {
+            pending.current = `${pending.current} ${sessionRef.current.takeAnswerText()}`.trim();
+            if (!movingOn) return;
+            const ask = currentAsk.current;
+            const answer = pending.current;
+            pending.current = "";
+            if (ask && answer.split(" ").length >= 3) void evaluateNow(ask, answer);
+          },
           level: () => sessionRef.current.level(),
           onEnd: endInterview,
         });
@@ -304,8 +331,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                 <label className="flex items-center gap-2 text-sm text-ink/80"><input type="checkbox" className="accent-cobalt" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} /> Live hints</label>
                 <span className="flex-1" />
                 {mode === "offline" && live && <Button variant="outline" disabled={interviewerSpeaking} onClick={offline.next}>Done answering</Button>}
-                {mode === "offline" && live && current && <Button variant="ghost" onClick={() => setReveal(`Hint: ${current.hint}`)}>Hint</Button>}
-                {mode === "offline" && live && current && <Button variant="ghost" onClick={() => setReveal(`Ideal answer: ${current.ideal}`)}>Show answer</Button>}
+                {mode === "offline" && live && current?.hint && <Button variant="ghost" onClick={() => setReveal(`Hint: ${current.hint}`)}>Hint</Button>}
+                {mode === "offline" && live && current?.ideal && <Button variant="ghost" onClick={() => setReveal(`Ideal answer: ${current.ideal}`)}>Show answer</Button>}
                 {mode === "offline" && interviewerSpeaking && <Button variant="ghost" onClick={offline.skip}>Skip voice</Button>}
                 <Button onClick={endInterview} disabled={state === "finishing"}>{state === "finishing" ? "Preparing report…" : "End interview"}</Button>
               </div>
@@ -317,10 +344,18 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
               <CameraCheck camera={camera} attire={attire} setAttire={setAttire} calibrated={calibrated} setCalibrated={setCalibrated} />
               <div className="rounded-2xl border border-line bg-card p-5">
                 <p className="text-sm text-ink/75">Maya, your interviewer, talks with you in real time. Your video never leaves this browser: the server receives your microphone audio and number summaries of posture, eye contact and expressions.</p>
-                <label className="mt-4 flex items-start gap-3 text-sm text-ink/80">
-                  <input type="checkbox" className="mt-1 accent-cobalt" checked={technical} onChange={(event) => setTechnical(event.target.checked)} />
-                  <span>Technical round: random questions on OS, networks, databases, DSA and system design (instead of role questions).</span>
-                </label>
+                <fieldset className="mt-4">
+                  <legend className="text-sm font-medium text-ink">Interview type</legend>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {([["technical", "Technical"], ["behavioural", "Behavioural"], ["mixed", "Mixed"]] as const).map(([value, label]) => (
+                      <label key={value} className={`cursor-pointer rounded-xl border px-3 py-2 text-center text-sm transition ${type === value ? "border-cobalt bg-cobalt/10 text-ink" : "border-line text-ink/70 hover:border-cobalt/50"}`}>
+                        <input type="radio" name="interview-type" value={value} checked={type === value} onChange={() => setType(value)} className="sr-only" />
+                        {label}
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs text-mute">8 shuffled questions. Technical covers OS, networks, databases, DSA and system design.</p>
+                </fieldset>
                 <label className="my-4 flex items-start gap-3 text-sm text-ink/80">
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />
                   <span>Use AI coaching for my report (shares the transcript and measurements with the configured AI provider).</span>
@@ -352,7 +387,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             </div>
             <div className="rounded-2xl border border-line bg-card p-5 text-sm">
               <h2 className="mb-3 font-display text-2xl">This answer</h2>
-              {current && <p className="mb-2 text-xs uppercase tracking-wide text-mute">{current.topic} · {current.level}</p>}
+              {current && <p className="mb-2 text-xs uppercase tracking-wide text-mute">{current.topic}{current.level ? ` · ${current.level}` : ""}</p>}
               {reveal && <p className="mb-3 rounded-xl bg-cobalt/10 p-3 leading-relaxed" role="status">{reveal}</p>}
               <p>Tone: <strong className="capitalize">{answer?.tone?.tone?.label ?? "—"}</strong></p>
               <p className="mt-1">Volume: <strong>{metrics?.volume_dbfs != null ? `${metrics.volume_dbfs} dBFS` : "—"}</strong>{metrics?.volume_dbfs != null && metrics.volume_dbfs < -38 ? " (quiet)" : ""}</p>
@@ -365,6 +400,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           </section>
         </>
       )}
+
+      <FeedbackCards items={feedback} />
 
       {report && <InterviewReportPanel report={report} attire={attire} onPracticeAgain={practiceAgain} />}
     </main>

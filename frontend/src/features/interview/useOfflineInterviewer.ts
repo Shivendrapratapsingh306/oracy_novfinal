@@ -13,6 +13,8 @@ export interface OfflineCallbacks {
   /** Microphone loudness 0..1. */
   level: () => number;
   onEnd: () => void;
+  /** The candidate finished speaking. `movingOn` is false when a follow-up question is coming for the same question. */
+  onAnswerEnd?: (movingOn: boolean) => void;
 }
 
 const SPEECH_LEVEL = 0.02;
@@ -117,7 +119,9 @@ export function useOfflineInterviewer() {
     window.clearInterval(timer.current);
     const cb = callbacksRef.current!;
     const words = cb.answerWords();
-    if (!followUpAsked.current && words > 0 && words < 15) {
+    const followUp = !followUpAsked.current && words > 0 && words < 15;
+    cb.onAnswerEnd?.(!followUp);
+    if (followUp) {
       followUpAsked.current = true;
       ask(FOLLOW_UPS[indexRef.current % FOLLOW_UPS.length]);
       return;

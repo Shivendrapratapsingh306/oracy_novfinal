@@ -58,6 +58,9 @@ export function useInterviewSession(camera: CameraHandle) {
   const [report, setReport] = useState<InterviewReport>();
   const [speechIssue, setSpeechIssue] = useState("");
   const questionCount = useRef(0);
+  const answerText = useRef("");
+  const lastInterim = useRef("");
+  const answering = useRef(false);
   const { controller, setClock } = camera;
 
   const dispose = useCallback((capture: Capture) => {
@@ -108,11 +111,20 @@ export function useInterviewSession(camera: CameraHandle) {
 
   /** Marks a new interviewer question (also stops answer analysis until beginAnswer). */
   const question = useCallback((text: string) => {
+    answering.current = false;
     questionCount.current += 1;
     control({ type: "question", text: text.slice(0, 600), at_ms: elapsed() });
   }, [elapsed]);
-  const pauseAnswer = useCallback(() => control({ type: "pause_answer" }), []);
-  const beginAnswer = useCallback(() => control({ type: "answer" }), []);
+  const pauseAnswer = useCallback(() => { answering.current = false; control({ type: "pause_answer" }); }, []);
+  const beginAnswer = useCallback(() => { answering.current = true; control({ type: "answer" }); }, []);
+  const peekAnswerText = useCallback(() => `${answerText.current} ${lastInterim.current}`.replace(/\s+/g, " ").trim(), []);
+  /** Everything the candidate said since the last call (browser speech, answer periods only). */
+  const takeAnswerText = useCallback(() => {
+    const text = `${answerText.current} ${lastInterim.current}`.replace(/\s+/g, " ").trim();
+    answerText.current = "";
+    lastInterim.current = "";
+    return text;
+  }, []);
 
   const finish = useCallback(() => {
     const capture = captureRef.current;
@@ -140,6 +152,9 @@ export function useInterviewSession(camera: CameraHandle) {
     const capture: Capture = { startedAt: 0, disposed: false, finishing: false };
     captureRef.current = capture;
     questionCount.current = 0;
+    answerText.current = "";
+    lastInterim.current = "";
+    answering.current = false;
     setState("starting");
     setError("");
     setAnswers({});
@@ -269,8 +284,10 @@ export function useInterviewSession(camera: CameraHandle) {
     recognizer.onresult = ({ resultIndex, results }) => {
       for (let i = resultIndex; i < results.length; i++) {
         if (!began) began = performance.now();
-        if (!results[i].isFinal) continue;
+        if (!results[i].isFinal) { lastInterim.current = results[i][0].transcript.trim(); continue; }
+        lastInterim.current = "";
         const text = results[i][0].transcript.trim().slice(0, 500);
+        if (answering.current && text) answerText.current = `${answerText.current} ${text}`.trim();
         const duration = Math.min(30_000, Math.round(performance.now() - began));
         began = 0;
         if (text) control({ type: "transcript", text, dur_ms: duration });
@@ -304,7 +321,7 @@ export function useInterviewSession(camera: CameraHandle) {
   }
 
   return { state, error, sessionId, micOn, microphone, answers, latest, words, report, speechIssue,
-    start, elapsed, level, question, pauseAnswer, beginAnswer, finish, toggleMic, reset };
+    start, elapsed, level, question, pauseAnswer, beginAnswer, takeAnswerText, peekAnswerText, finish, toggleMic, reset };
 }
 
 export type InterviewSessionHandle = ReturnType<typeof useInterviewSession>;

@@ -1,11 +1,14 @@
 from datetime import datetime
 from typing import Literal
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.security import get_current_user
 from app.services import interview_store
+from app.services.answer_evaluator import LLMConfigurationError, evaluate_answer, evaluation_available
 from app.services.realtime_interviewer import RealtimeUnavailable, create_client_secret
 
 router = APIRouter()
@@ -146,3 +149,34 @@ async def realtime_token(session_id: str, user: dict = Depends(get_current_user)
         return {"available": False, "reason": str(exc)}
     await interview_store.update_session(session_id, user["_id"], {"interviewer": "realtime"})
     return {"available": True, **secret}
+
+
+MAX_EVALUATIONS = 30
+
+
+class AnswerToEvaluate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(min_length=1, max_length=600)
+    answer: str = Field(min_length=1, max_length=4000)
+    kind: Literal["technical", "behavioural"] = "behavioural"
+    topic: str | None = Field(default=None, max_length=60)
+
+
+@router.post("/interviews/{session_id}/evaluate")
+async def evaluate(session_id: str, payload: AnswerToEvaluate, user: dict = Depends(get_current_user)):
+    """Instant AI feedback on one answer. Returns available=false (not an error) when no LLM key is set."""
+    doc = await interview_store.get_session(session_id, user["_id"])
+    if doc is None or doc["status"] not in {"created", "live"}:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    if not evaluation_available():
+        return {"available": False, "reason": "AI feedback is not switched on for this server."}
+    used = int(doc.get("evaluation_count", 0))
+    if used >= MAX_EVALUATIONS:
+        return {"available": False, "reason": "Feedback limit for this interview reached."}
+    await interview_store.update_session(session_id, user["_id"], {"evaluation_count": used + 1})
+    try:
+        result = await asyncio.to_thread(evaluate_answer, payload.question, payload.answer, payload.kind, payload.topic, doc["role"])
+    except (LLMConfigurationError, RuntimeError) as exc:
+        return {"available": False, "reason": str(exc)[:200]}
+    return {"available": True, **result}

@@ -83,3 +83,22 @@ def test_attire_tip_is_saved_with_the_session(client):
     assert detail["attire"]["shirts"][0]["hex"] == "#CFE2F7"
     bad = {**tip, "shirts": [{"name": "x", "hex": "javascript:alert(1)"}]}
     assert client.post(f"/api/v1/interviews/{created['session_id']}/attire", json=bad, headers=headers).status_code == 422
+
+
+def test_evaluate_answer_with_and_without_llm(client, monkeypatch):
+    from app.api.v1.endpoints import interview_sessions as sessions
+
+    headers = make_user(client, "eval@example.com")
+    created = client.post("/api/v1/interviews/sessions", json={"role": "SDE"}, headers=headers).json()
+    url = f"/api/v1/interviews/{created['session_id']}/evaluate"
+    body = {"question": "What is a deadlock?", "answer": "Processes wait for each other forever.", "kind": "technical", "topic": "Operating Systems"}
+
+    monkeypatch.setattr(sessions, "evaluation_available", lambda: False)
+    assert client.post(url, json=body, headers=headers).json()["available"] is False
+
+    fake = {"score": 6, "verdict": "Good", "correct": "a", "missing": "b", "better_answer": "c", "follow_up": "d"}
+    monkeypatch.setattr(sessions, "evaluation_available", lambda: True)
+    monkeypatch.setattr(sessions, "evaluate_answer", lambda *args: fake)
+    reply = client.post(url, json=body, headers=headers).json()
+    assert reply["available"] is True and reply["score"] == 6
+    assert client.post(url, json=body).status_code in {401, 403}
