@@ -5,6 +5,7 @@ import { Button } from "@/components/Button";
 import { Badge, Card, Notice } from "@/components/dashboard/ui";
 import type { QuizQuestion } from "./questionBank";
 import { MAX_WARNINGS, useProctor } from "./useProctor";
+import { useVoiceGuard, useVoiceTest } from "./voice";
 
 type Phase = "rules" | "live" | "done" | "terminated";
 const SECONDS_PER_QUESTION = 60;
@@ -23,6 +24,7 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
   const [error, setError] = useState("");
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [live, setLive] = useState<MediaStream>();
   const [left, setLeft] = useState(quiz.length * SECONDS_PER_QUESTION);
 
   const stopCamera = useCallback(() => {
@@ -33,6 +35,8 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
 
   const finish = useCallback((next: Phase) => { stopCamera(); setPhase(next); }, [stopCamera]);
   const proctor = useProctor(videoRef, phase === "live", () => finish("terminated"), strict);
+  const voice = useVoiceTest(stream);
+  useVoiceGuard(live, phase === "live", voice.profile, proctor.warn);
 
   useEffect(() => stopCamera, [stopCamera]);
 
@@ -58,9 +62,10 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
       let media = stream;
       if (!media) {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser cannot open the camera. Use Chrome or Edge.");
-        media = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: false });
+        media = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: "user" }, audio: true });
       }
       streamRef.current = media;
+      setLive(media);
       setPhase("live");
       await new Promise((resolve) => window.setTimeout(resolve, 50));
       if (videoRef.current) { videoRef.current.srcObject = media; await videoRef.current.play().catch(() => undefined); }
@@ -100,8 +105,22 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
           <li><strong>{MAX_WARNINGS} warnings and the quiz is terminated.</strong></li>
           <li>Sit in good light, face the screen, and keep your phone away.</li>
         </ul>
+        <div className="mt-5 rounded-xl border border-line p-4 text-sm">
+          <p className="font-medium">Voice check (required)</p>
+          <p className="mt-1 text-ink/70">Talking or another voice during the quiz gives a warning. First stay silent for 2 seconds, then read aloud: “I will answer every question on my own.”</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button variant="outline" disabled={voice.step === "quiet" || voice.step === "speak"} onClick={() => void voice.start()}>
+              {voice.step === "done" ? "Test again" : voice.step === "idle" ? "Start voice check" : "Try again"}
+            </Button>
+            <span className="h-2 w-40 overflow-hidden rounded bg-line"><span className="block h-full bg-cobalt transition-all" style={{ width: `${Math.round(voice.level * 100)}%` }} /></span>
+            <span className="text-xs text-mute">
+              {voice.step === "quiet" ? "Stay silent…" : voice.step === "speak" ? "Now read the sentence aloud…" : voice.step === "done" ? "Voice recorded ✓" : ""}
+            </span>
+          </div>
+          {voice.error && <p className="mt-2 text-bad">{voice.error}</p>}
+        </div>
         {error && <div className="mt-4"><Notice tone="bad">{error}</Notice></div>}
-        <div className="mt-6 flex gap-3"><Button onClick={() => void begin()}>{startLabel}</Button><Button variant="ghost" onClick={onExit}>Cancel</Button></div>
+        <div className="mt-6 flex gap-3"><Button disabled={!voice.profile} onClick={() => void begin()}>{startLabel}</Button><Button variant="ghost" onClick={onExit}>Cancel</Button></div>
       </Card>
     );
   }

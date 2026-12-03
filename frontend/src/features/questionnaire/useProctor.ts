@@ -149,5 +149,5 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     };
   }, [active, videoRef, warn, tickMs, awayLimit, goneLimit, strict]);
 
-  return { warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, MAX_WARNINGS - warnings.length) };
+  return { warn, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, MAX_WARNINGS - warnings.length) };
 }
