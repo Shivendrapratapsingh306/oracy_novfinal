@@ -8,6 +8,7 @@ import { saveAttireCheck, saveInterviewTranscript, type ResumeContext, type Tran
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
 import { getQuestionsForRole } from "./interviewQuestions";
+import { pickTechnical, type TechQuestion } from "./technicalBank";
 import type { AttireResult, VisionFrame } from "./interviewProtocol";
 import { createHintScheduler, pickHint, type Hint } from "./liveHints";
 import { useCamera } from "./useCamera";
@@ -81,6 +82,10 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const [calibrated, setCalibrated] = useState(false);
   const [attire, setAttire] = useState<AttireResult>();
   const [aiCoaching, setAiCoaching] = useState(false);
+  const [technical, setTechnical] = useState(false);
+  const bank = useRef<TechQuestion[]>([]);
+  const [current, setCurrent] = useState<TechQuestion>();
+  const [reveal, setReveal] = useState("");
   const [showHints, setShowHints] = useState(true);
   const [mode, setMode] = useState<Mode>("offline");
   const [interviewerSpeaking, setInterviewerSpeaking] = useState(false);
@@ -133,6 +138,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const onInterviewerText = useCallback((text: string, isQuestion: boolean) => {
     setCaption(text);
     addTurn("interviewer", text);
+    const match = bank.current.find((item) => text.includes(item.q));
+    if (match) { setCurrent(match); setReveal(""); }
     if (isQuestion) {
       questionIndex.current += 1;
       sessionRef.current.question(text);
@@ -188,8 +195,12 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   async function startInterview() {
     ended.current = false;
     questionIndex.current = -1;
+    bank.current = technical ? pickTechnical(8) : [];
+    setCurrent(undefined);
+    setReveal("");
     setTurns([]);
     setCaption("");
+    const askList = technical ? bank.current.map((item) => item.q) : questions;
     await session.start(role, aiCoaching, resume, (sessionId, microphone) => {
       if (attire && attire.verdict !== "no-person") {
         void saveAttireCheck(sessionId, {
@@ -215,7 +226,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           return;
         }
         setMode("offline");
-        offline.begin(role, questions, {
+        offline.begin(technical ? "technical" : role, askList, {
           onInterviewerSpeaking,
           onInterviewerText,
           answerWords: () => (sessionRef.current.answers[questionIndex.current]?.words ?? []).filter((word) => !word.filler).length,
@@ -293,6 +304,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                 <label className="flex items-center gap-2 text-sm text-ink/80"><input type="checkbox" className="accent-cobalt" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} /> Live hints</label>
                 <span className="flex-1" />
                 {mode === "offline" && live && <Button variant="outline" disabled={interviewerSpeaking} onClick={offline.next}>Done answering</Button>}
+                {mode === "offline" && live && current && <Button variant="ghost" onClick={() => setReveal(`Hint: ${current.hint}`)}>Hint</Button>}
+                {mode === "offline" && live && current && <Button variant="ghost" onClick={() => setReveal(`Ideal answer: ${current.ideal}`)}>Show answer</Button>}
                 {mode === "offline" && interviewerSpeaking && <Button variant="ghost" onClick={offline.skip}>Skip voice</Button>}
                 <Button onClick={endInterview} disabled={state === "finishing"}>{state === "finishing" ? "Preparing report…" : "End interview"}</Button>
               </div>
@@ -304,6 +317,10 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
               <CameraCheck camera={camera} attire={attire} setAttire={setAttire} calibrated={calibrated} setCalibrated={setCalibrated} />
               <div className="rounded-2xl border border-line bg-card p-5">
                 <p className="text-sm text-ink/75">Maya, your interviewer, talks with you in real time. Your video never leaves this browser: the server receives your microphone audio and number summaries of posture, eye contact and expressions.</p>
+                <label className="mt-4 flex items-start gap-3 text-sm text-ink/80">
+                  <input type="checkbox" className="mt-1 accent-cobalt" checked={technical} onChange={(event) => setTechnical(event.target.checked)} />
+                  <span>Technical round: random questions on OS, networks, databases, DSA and system design (instead of role questions).</span>
+                </label>
                 <label className="my-4 flex items-start gap-3 text-sm text-ink/80">
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />
                   <span>Use AI coaching for my report (shares the transcript and measurements with the configured AI provider).</span>
@@ -335,6 +352,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             </div>
             <div className="rounded-2xl border border-line bg-card p-5 text-sm">
               <h2 className="mb-3 font-display text-2xl">This answer</h2>
+              {current && <p className="mb-2 text-xs uppercase tracking-wide text-mute">{current.topic} · {current.level}</p>}
+              {reveal && <p className="mb-3 rounded-xl bg-cobalt/10 p-3 leading-relaxed" role="status">{reveal}</p>}
               <p>Tone: <strong className="capitalize">{answer?.tone?.tone?.label ?? "—"}</strong></p>
               <p className="mt-1">Volume: <strong>{metrics?.volume_dbfs != null ? `${metrics.volume_dbfs} dBFS` : "—"}</strong>{metrics?.volume_dbfs != null && metrics.volume_dbfs < -38 ? " (quiet)" : ""}</p>
               <p className="mt-1">Long pauses: <strong>{metrics?.rolling_pauses ?? "—"}</strong></p>
