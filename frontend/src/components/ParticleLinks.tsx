@@ -22,7 +22,8 @@ export function ParticleLinks() {
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(220, Math.round((w * h) / 5200));
+      const cap = w < 768 ? 80 : (navigator.hardwareConcurrency || 8) <= 4 ? 140 : 220; // lighter on phones and weak CPUs
+      const count = Math.min(cap, Math.round((w * h) / 5200));
       dots = Array.from({ length: count }, () => ({
         x: Math.random() * w, y: Math.random() * h,
         vx: (Math.random() - 0.5) * 22, vy: (Math.random() - 0.5) * 22, r: 1.2 + Math.random() * 1.7, ph: Math.random() * 6.28,

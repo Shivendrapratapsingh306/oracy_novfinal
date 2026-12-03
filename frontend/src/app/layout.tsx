@@ -1,10 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Fraunces, JetBrains_Mono, Noto_Sans_Devanagari, Noto_Sans_Telugu, Noto_Sans_Kannada, Noto_Sans_Gurmukhi, Noto_Sans_Bengali } from "next/font/google";
 import "@/styles/globals.css";
-import { SmoothScroll } from "@/components/SmoothScroll";
-import { ParticleLinks } from "@/components/ParticleLinks";
+import { BackgroundFx } from "@/components/BackgroundFx";
 import { LanguageProvider } from "@/components/LanguageProvider";
-import { LiveBackground } from "@/components/LiveBackground";
 
 const display = Fraunces({ weight: ["400", "500"], style: ["normal", "italic"], subsets: ["latin"], variable: "--font-display", display: "swap" });
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
@@ -36,9 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-cobalt focus:px-4 focus:py-2 focus:text-white">
           Skip to content
         </a>
-        <LiveBackground />
-        <ParticleLinks />
-        <SmoothScroll />
+        <BackgroundFx />
         <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>
