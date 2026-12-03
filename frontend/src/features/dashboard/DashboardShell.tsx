@@ -10,6 +10,7 @@ import { Avatar } from "@/components/dashboard/ui";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { useIsClient, useSession } from "@/hooks/useSession";
 import { buildNotifications, profileCompletion, todayISO } from "@/lib/dashboard-data";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut, verifySession, type Session } from "@/services/auth";
 import { DashboardContext, useDashboard } from "@/features/dashboard/DashboardContext";
@@ -167,6 +168,7 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
                 <li aria-current="page" className="truncate font-medium text-ink">{current?.label ?? "Overview"}</li>
               </ol>
             </nav>
+            <LanguageToggle />
             <ThemeToggle />
             <NotificationMenu />
             <ProfileMenu onSignOut={handleSignOut} />

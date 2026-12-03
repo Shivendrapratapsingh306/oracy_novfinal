@@ -211,3 +211,7 @@ html.lenis, html.lenis body { height: auto; }
 @keyframes orb-smoke { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0; } 18% { opacity: 0.85; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% - var(--rise))) scale(2.4); opacity: 0; } }
 .orb-smoke { animation-name: orb-smoke; animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1); animation-fill-mode: both; }
 @media (prefers-reduced-motion: reduce) { .orb-smoke { animation: none; opacity: 0; } }
+
+/* Indian scripts join letters into conjuncts, so spacing letters out or forcing capitals would break them. */
+html:not([lang="en"]) body * { letter-spacing: normal !important; text-transform: none !important; }
+html:not([lang="en"]) .font-display { line-height: 1.25; }

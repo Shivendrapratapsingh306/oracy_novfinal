@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
 import { ButtonLink } from "@/components/Button";
@@ -48,6 +49,7 @@ export function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-3 md:flex">
+          <LanguageToggle />
           <ThemeToggle />
           {session ? (
             <>
@@ -72,6 +74,7 @@ export function Navbar() {
         </div>
 
 <div className="relative z-50 flex items-center gap-2 md:hidden">
+          <LanguageToggle />
           <ThemeToggle />
         <button
           type="button"
