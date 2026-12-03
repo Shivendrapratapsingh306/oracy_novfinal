@@ -17,7 +17,7 @@ function Studio() {
   return null;
 }
 
-function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number; cx: number; cy: number }> }) {
+function Orb({ pointer, intro, onImpact }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number; cx: number; cy: number }>; intro: boolean; onImpact?: () => void }) {
   const group = useRef<THREE.Group>(null);
   const drag = useRef({ x: 0, y: 0, active: false });
   const { gl } = useThree();
@@ -45,6 +45,8 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
   const energy = useRef(0);
   const { camera } = useThree();
 
+  // Intro drop: the ball falls from above the frame, lands with a squash, bounces once or twice, then settles into the usual float.
+  const phys = useRef({ y: intro ? 3.6 : 0, vy: 0, wait: 0.45, done: !intro, bounces: 0, sq: 0, sqv: 0, blend: intro ? 0 : 1 });
   const pull = useRef({ dir: new THREE.Vector3(0, 0, 1), strength: 0 });
   const tmp = useMemo(() => ({ target: new THREE.Vector3(), local: new THREE.Vector3(), inv: new THREE.Quaternion() }), []);
 
@@ -60,7 +62,28 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
     if (group.current) {
       group.current.rotation.y += ((p.x * 0.45 + scroll * 1.1 + drag.current.y) - group.current.rotation.y) * ease;
       group.current.rotation.x += ((-p.y * 0.3 + drag.current.x) - group.current.rotation.x) * ease;
-      group.current.position.y = Math.sin(t * 0.5) * 0.07 - scroll * 0.18;
+      const f = phys.current;
+      const dt = Math.min(delta, 0.05);
+      if (!f.done) {
+        if (f.wait > 0) f.wait -= dt;
+        else {
+          f.vy -= 11 * dt;
+          f.y += f.vy * dt;
+          if (f.y <= 0) {
+            f.y = 0;
+            if (f.bounces === 0) { onImpact?.(); f.sq = 0.35; f.sqv = 6; }
+            f.bounces += 1;
+            f.vy = -f.vy * 0.26;
+            if (f.vy < 0.7) { f.vy = 0; f.done = true; }
+          }
+        }
+      } else f.blend = Math.min(1, f.blend + dt * 0.9);
+      // squash spring: flattens on landing, wobbles back to round
+      f.sqv += (-170 * f.sq - 9 * f.sqv) * dt;
+      f.sq += f.sqv * dt;
+      const squash = Math.max(-0.5, Math.min(1, f.sq));
+      group.current.scale.set(1 + 0.16 * squash, 1 - 0.3 * squash, 1 + 0.16 * squash);
+      group.current.position.y = f.y + (Math.sin(t * 0.5) * 0.07 - scroll * 0.18) * f.blend - 0.3 * squash;
     }
 
     // Where is the cursor relative to the ball? It pulls the nearest side of the surface toward itself, smoothly.
@@ -107,7 +130,7 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
   );
 }
 
-export default function VoiceOrb({ active, onReady }: { active: boolean; onReady: () => void }) {
+export default function VoiceOrb({ active, onReady, intro = false, onImpact }: { active: boolean; onReady: () => void; intro?: boolean; onImpact?: () => void }) {
   const pointer = useRef({ x: 0, y: 0, energy: 0, cx: -9999, cy: -9999 });
 
   useEffect(() => {
@@ -136,7 +159,7 @@ export default function VoiceOrb({ active, onReady }: { active: boolean; onReady
       <Studio />
       <directionalLight position={[3, 4, 3]} intensity={1.3} color="#ffffff" />
       <directionalLight position={[-4, -1, -2]} intensity={0.6} color="#9fb4ff" />
-      <Orb pointer={pointer} />
+      <Orb pointer={pointer} intro={intro} onImpact={onImpact} />
     </Canvas>
   );
 }

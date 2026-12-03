@@ -186,3 +186,22 @@ html.lenis, html.lenis body { height: auto; }
 }
 .orb-shadow { animation: orb-shadow 12.566s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .orb-shadow { animation: none; } }
+
+/* Orb intro: clouds, shadow growing as the ball falls, and the floor breaking on impact */
+@keyframes orb-cloud { 0% { opacity: 0; transform: translateY(-14px) scale(0.85); } 35% { opacity: 1; } 100% { opacity: 1; transform: translateY(0) scale(1.05); } }
+.orb-cloud { animation: orb-cloud 1.4s ease-out both; }
+@keyframes orb-shadow-in { from { transform: scale(0.2); opacity: 0; } to { transform: scale(0.75); opacity: 0.5; } }
+.orb-shadow-in { animation: orb-shadow-in 1.2s ease-in both; }
+@keyframes orb-ring { 0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0.9; } 100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; } }
+.orb-ring { animation: orb-ring 1s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+@keyframes orb-crack { from { stroke-dashoffset: 1; opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes orb-cracks-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.orb-cracks { animation: orb-cracks-fade 4.5s ease-in both; }
+.orb-crack { stroke-dasharray: 1; stroke-dashoffset: 1; animation: orb-crack 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+@keyframes orb-dust { 0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.8; } 100% { transform: translate(calc(-50% + var(--dx)), -80%) scale(1.6); opacity: 0; } }
+.orb-dust { animation: orb-dust 1.4s ease-out both; }
+@keyframes orb-debris { 0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; } 45% { opacity: 1; } 100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 150px)) rotate(var(--rot)); opacity: 0; } }
+.orb-debris { animation: orb-debris 1.1s cubic-bezier(0.2, 0.6, 0.4, 1) both; }
+@keyframes orb-shake { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-4px, 5px); } 40% { transform: translate(4px, -3px); } 60% { transform: translate(-3px, 2px); } 80% { transform: translate(2px, -1px); } }
+.orb-shake { animation: orb-shake 0.5s ease-out; }
+@media (prefers-reduced-motion: reduce) { .orb-cloud, .orb-shadow-in, .orb-ring, .orb-crack, .orb-cracks, .orb-dust, .orb-debris, .orb-shake { animation: none; } }
