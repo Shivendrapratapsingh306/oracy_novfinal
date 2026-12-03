@@ -137,6 +137,10 @@ export interface AnswerEvaluation {
   missing?: string;
   better_answer?: string;
   follow_up?: string;
+  criteria?: Record<"accuracy" | "depth" | "structure" | "communication" | "relevance", number>;
+  strengths?: string[];
+  improvements?: string[];
+  key_points?: string[];
 }
 
 /** Instant AI feedback on one answer (available=false when the server has no AI key). */
