@@ -22,6 +22,26 @@ ROLE_SKILLS = {
         "html", "css", "javascript",
         "react", "typescript", "git"
     },
+    "java developer": {
+        "java", "spring boot", "sql", "rest api",
+        "git", "maven", "junit", "dsa"
+    },
+    "backend developer": {
+        "rest api", "sql", "git", "docker",
+        "python", "node.js", "mongodb", "redis"
+    },
+    "full stack developer": {
+        "html", "css", "javascript", "react",
+        "node.js", "sql", "git", "rest api", "mongodb"
+    },
+    "data scientist": {
+        "python", "pandas", "numpy", "scikit-learn",
+        "machine learning", "statistics", "sql", "deep learning"
+    },
+    "devops engineer": {
+        "linux", "docker", "kubernetes", "git",
+        "ci/cd", "aws", "terraform", "bash"
+    },
 }
 
 SKILL_ALIASES = {
@@ -31,6 +51,22 @@ SKILL_ALIASES = {
     "js": "javascript",
     "dsa": "dsa",
     "restful api": "rest api",
+    "rest apis": "rest api",
+    "restful apis": "rest api",
+    "nodejs": "node.js",
+    "node js": "node.js",
+    "spring": "spring boot",
+    "springboot": "spring boot",
+    "sklearn": "scikit-learn",
+    "ml": "machine learning",
+    "k8s": "kubernetes",
+    "cicd": "ci/cd",
+    "reactjs": "react",
+    "react.js": "react",
+    "mongo db": "mongodb",
+    "postgres": "sql",
+    "mysql": "sql",
+    "postgresql": "sql",
 }
 
 

@@ -7,6 +7,8 @@ export async function getHealth(): Promise<{ status: string }> {
   return res.json();
 }
 
+export interface RoleQuestion { q: string; topic: string; ideal: string }
+
 export interface ResumeAnalysisResult {
   status: "role_match" | "role_mismatch";
   analysis_source: "llm" | "rules";
@@ -34,6 +36,7 @@ export interface ResumeAnalysisResult {
     missing_requirements: string[];
     match_score: number;
     fit_rationale: string;
+    interview_questions?: RoleQuestion[];
   };
 }
 
@@ -66,6 +69,8 @@ export interface ResumeContext {
   missing_skills: string[];
   projects: string[];
   experience: string[];
+  /** Role and resume specific questions for the room; not sent to the server. */
+  questions?: RoleQuestion[];
 }
 
 export interface InterviewSummary {
@@ -100,13 +105,14 @@ export function resumeContextFrom(result: ResumeAnalysisResult | null): ResumeCo
     missing_skills: result.comparison.missing_skills,
     projects: result.llm_analysis?.relevant_projects ?? [],
     experience: result.llm_analysis?.experience_summary ?? [],
+    questions: result.llm_analysis?.interview_questions ?? [],
   };
 }
 
 export async function createInterviewSession(role: string, aiCoaching: boolean, resume?: ResumeContext) {
   const response = await authFetch("/interviews/sessions", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ role, ai_coaching: aiCoaching, resume }),
+    body: JSON.stringify({ role, ai_coaching: aiCoaching, resume: resume ? { ...resume, questions: undefined } : undefined }),
   });
   if (response.status === 401) throw new Error("Please sign in again to start an interview.");
   return jsonOrThrow<{ session_id: string; ws_ticket: string; expires_in: number }>(response, "Starting the interview");

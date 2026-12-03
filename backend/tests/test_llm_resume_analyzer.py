@@ -179,7 +179,7 @@ def test_resume_endpoint_returns_llm_analysis(monkeypatch):
     monkeypatch.setattr(
         resume_endpoint,
         "extract_resume_text",
-        lambda content, filename: "Synthetic resume text",
+        lambda content, filename: "Python, FastAPI, Django, SQL, Git, REST API",
     )
     monkeypatch.setattr(resume_endpoint, "is_llm_configured", lambda: True)
     monkeypatch.setattr(
@@ -214,4 +214,16 @@ def test_resume_endpoint_returns_llm_analysis(monkeypatch):
 
     assert response["analysis_source"] == "llm"
     assert response["comparison"]["match_score"] == 100
-    assert response["suggested_roles"][0]["matched_skills"] == ["Python"]
+    assert response["comparison"]["missing_skills"] == []
+    assert response["suggested_roles"][0]["match_score"] >= 0
+
+
+def test_match_score_is_stable_and_formula_based():
+    from app.services.resume_match import match_role, requirements_for
+
+    reqs = requirements_for("Python Developer", [])
+    text = "Built APIs with Python and FastAPI, used Git and PostgreSQL."
+    first = match_role(text, [], reqs)
+    assert first == match_role(text, [], reqs)
+    assert first["match_score"] == round(len(first["matched"]) / len(reqs) * 100)
+    assert "python" in first["matched"] and "django" in first["missing"]

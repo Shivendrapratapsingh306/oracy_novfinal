@@ -13,6 +13,7 @@ from app.api.services.resume_analyzer import (
     compare_role,
     suggest_roles,
 )
+from app.services.resume_match import cache_key, cached_analysis, match_role, requirements_for, store_analysis
 from app.services.llm_resume_analyzer import (
     LLMConfigurationError,
     analyze_resume_with_llm,
@@ -70,12 +71,37 @@ async def analyze_resume(
         ) from exc
 
     if is_llm_configured():
+        key = cache_key(resume_text, target_role)
+        analysis = cached_analysis(key)
         try:
-            analysis = await run_in_threadpool(
-                analyze_resume_with_llm,
-                resume_text,
-                target_role.strip(),
-            )
+            if analysis is None:
+                analysis = await run_in_threadpool(
+                    analyze_resume_with_llm,
+                    resume_text,
+                    target_role.strip(),
+                )
+                # Fixed formula, not the model's own number: same resume + role = same score.
+                llm_skills = [skill["name"] for skill in analysis["extracted_skills"]]
+                requirements = requirements_for(target_role, analysis["role_requirements"])
+                result = match_role(resume_text, llm_skills, requirements)
+                analysis["role_requirements"] = requirements
+                analysis["matched_requirements"] = result["matched"]
+                analysis["missing_requirements"] = result["missing"]
+                analysis["match_score"] = result["match_score"]
+                analysis["fit_rationale"] = (
+                    f"{len(result['matched'])} of {len(requirements)} expected skills for this role were found in the resume."
+                )
+                rule_skills = extract_skills(resume_text)
+                analysis["suggested_roles"] = [
+                    {
+                        "role": item["role"],
+                        "match_score": item["match_score"],
+                        "matching_skills": item["matched_skills"],
+                        "rationale": f"{len(item['matched_skills'])} matching skills found.",
+                    }
+                    for item in suggest_roles(sorted(set(rule_skills) | {s.lower() for s in llm_skills}), target_role)
+                ]
+                store_analysis(key, analysis)
         except LLMConfigurationError as exc:
             raise HTTPException(
                 status_code=503,

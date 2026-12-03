@@ -208,7 +208,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   async function startInterview() {
     ended.current = false;
     questionIndex.current = -1;
-    asks.current = buildAsks(type, role);
+    asks.current = buildAsks(type, role, 8, resume?.questions);
     currentAsk.current = undefined;
     pending.current = "";
     setFeedback([]);
