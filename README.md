@@ -8,6 +8,10 @@
 </p>
 
 <p align="center">
+  <a href="https://oracy-novfinal.vercel.app"><b>🔗 Live demo: oracy-novfinal.vercel.app</b></a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/Status-In%20Development-orange?style=flat-square" alt="Project Status" />
   <img src="https://img.shields.io/badge/Next.js-Frontend-black?style=flat-square&logo=next.js" alt="Next.js" />
   <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=flat-square&logo=fastapi" alt="FastAPI" />
