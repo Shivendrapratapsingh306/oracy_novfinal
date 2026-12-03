@@ -21,7 +21,7 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
   const group = useRef<THREE.Group>(null);
   const drag = useRef({ x: 0, y: 0, active: false });
   const { gl } = useThree();
-  // Drag to inspect: turns the orb by hand, then it eases back to following the pointer and scroll.
+  // Drag: turns the orb by hand, then it eases back to following the pointer and scroll.
   useEffect(() => {
     const el = gl.domElement;
     el.style.touchAction = "pan-y";

@@ -46,7 +46,6 @@ export function OrbHero() {
     <div ref={box} role="img" aria-label="An interactive 3D sphere. Drag it to turn it; it also ripples as you move your pointer" className="relative mx-auto aspect-square w-full max-w-[560px]">
       <div className="absolute inset-x-[18%] bottom-[2%] h-[7%] rounded-full bg-ink/20 blur-2xl" aria-hidden="true" />
       <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}><Poster /></div>
-      {enabled && ready && <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 -bottom-6 text-center font-mono text-[11px] uppercase tracking-[0.22em] text-mute">Drag to inspect</p>}
       {enabled && (
         <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}>
           <VoiceOrb active={visible} onReady={() => setReady(true)} />
