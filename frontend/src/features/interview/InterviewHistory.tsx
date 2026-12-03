@@ -22,8 +22,8 @@ function Trend({ label, values, unit = "", better }: { label: string; values: (n
     <div className="rounded-xl border border-line bg-card p-4">
       <p className="text-xs text-mute">{label}</p>
       <p className="mt-1 font-display text-2xl tabular-nums">{points[points.length - 1]}{unit}
-        <span className={`ml-2 text-xs ${good ? "text-emerald-700" : "text-amber-700"}`}>{change > 0 ? "+" : ""}{Math.round(change * 10) / 10}</span></p>
-      <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-10 w-full" aria-hidden><path d={path} fill="none" stroke="#285FE8" strokeWidth="2" /></svg>
+        <span className={`ml-2 text-xs ${good ? "text-ok" : "text-warn"}`}>{change > 0 ? "+" : ""}{Math.round(change * 10) / 10}</span></p>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-10 w-full" aria-hidden><path d={path} fill="none" stroke="rgb(var(--accent))" strokeWidth="2" /></svg>
     </div>
   );
 }
@@ -36,7 +36,7 @@ export function InterviewHistory() {
     listInterviews().then((data) => setSessions(data.sessions)).catch((reason: Error) => setError(reason.message));
   }, []);
 
-  if (error) return <p className="text-sm text-red-700">{error}</p>;
+  if (error) return <p className="text-sm text-bad">{error}</p>;
   if (!sessions) return <p className="text-sm text-mute">Loading your interviews…</p>;
   if (!sessions.length) return (
     <p className="text-sm text-mute">No completed interviews yet. <Link href="/interview" className="text-cobalt underline-offset-4 hover:underline">Start your first one</Link>; it will appear here with its full report.</p>

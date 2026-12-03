@@ -6,6 +6,7 @@ import { Logo } from "@/components/Logo";
 import { ButtonLink } from "@/components/Button";
 import { navLinks } from "@/lib/site";
 import { useSession } from "@/hooks/useSession";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -47,6 +48,7 @@ export function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-3 md:flex">
+          <ThemeToggle />
           {session ? (
             <>
               <ButtonLink href="/dashboard" variant="ghost">Dashboard</ButtonLink>
@@ -99,6 +101,7 @@ export function Navbar() {
             </Link>
           </li>
         </ul>
+        <div className="mt-8"><ThemeToggle /></div>
         <div className="mt-10">
           <ButtonLink
             href={session ? "/interview?mode=live" : "/signup"}

@@ -7,8 +7,8 @@ import Link from "next/link";
 export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
   return (
     <svg viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-      <path d="M14 4h20a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H22l-10 8v-8.5A10 10 0 0 1 4 26V14A10 10 0 0 1 14 4Z" fill="#285FE8" />
-      <g fill="#FFFFFF">
+      <path d="M14 4h20a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H22l-10 8v-8.5A10 10 0 0 1 4 26V14A10 10 0 0 1 14 4Z" fill="rgb(var(--accent))" />
+      <g fill="rgb(var(--card))">
         <rect x="10.5" y="16" width="3" height="8" rx="1.5" />
         <rect x="15.5" y="11" width="3" height="18" rx="1.5" />
         <rect x="20.5" y="14" width="3" height="12" rx="1.5" />

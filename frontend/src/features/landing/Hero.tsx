@@ -3,12 +3,13 @@ import { Container } from "@/components/Container";
 import { ArrowRight } from "@/components/Icons";
 import { Reveal, SplitText } from "@/components/Reveal";
 import { StartLink } from "@/components/StartLink";
-import { HeroDashboard } from "@/features/landing/HeroDashboard";
+import { Magnetic } from "@/components/Magnetic";
+import { OrbHero } from "@/features/landing/OrbHero";
 
 export function Hero() {
   return (
     <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden">
-      <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_70%_60%_at_75%_30%,rgba(40,95,232,0.13),transparent_70%)]" aria-hidden="true" />
+      <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_70%_60%_at_75%_30%,rgb(var(--accent)/0.12),transparent_70%)]" aria-hidden="true" />
       <div className="bg-grid absolute inset-0 -z-10" aria-hidden="true" />
       <Container className="grid flex-1 items-center gap-14 pb-20 pt-32 lg:grid-cols-12 lg:gap-8 lg:pt-36">
         <div className="lg:col-span-7">
@@ -19,9 +20,11 @@ export function Hero() {
               Upload your resume, practise with questions built around you, and get clear feedback on your answers, your voice and your presence.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-4">
-              <StartLink className="px-8 py-4 text-base">
-                Start Your Interview <ArrowRight />
-              </StartLink>
+              <Magnetic>
+                <StartLink className="px-8 py-4 text-base">
+                  Start Your Interview <ArrowRight />
+                </StartLink>
+              </Magnetic>
               <ButtonLink href="/#how-it-works" variant="outline" className="px-8 py-4 text-base">
                 See how it works
               </ButtonLink>
@@ -38,7 +41,7 @@ export function Hero() {
         </div>
 
         <Reveal className="lg:col-span-5 lg:pl-6" variant="scale" delay={200}>
-          <HeroDashboard />
+          <OrbHero />
         </Reveal>
       </Container>
 

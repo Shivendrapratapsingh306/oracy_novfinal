@@ -47,8 +47,8 @@ export function PageHeader({ eyebrow, title, description, actions }: { eyebrow?:
 type Tone = "info" | "ok" | "warn" | "bad" | "neutral";
 const tones: Record<Tone, string> = {
   info: "border-cobalt/20 bg-surface text-cobalt-deep",
-  ok: "border-ok/30 bg-ok/10 text-emerald-700",
-  warn: "border-warn/40 bg-warn/10 text-amber-700",
+  ok: "border-ok/30 bg-ok/10 text-ok",
+  warn: "border-warn/40 bg-warn/10 text-warn",
   bad: "border-bad/30 bg-bad/10 text-bad",
   neutral: "border-line bg-paper text-sub",
 };
@@ -59,7 +59,7 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 
 export function ProgressBar({ value, label, tone = "blue" }: { value: number; label: string; tone?: "blue" | "ok" | "warn" }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)));
-  const fill = tone === "ok" ? "bg-ok" : tone === "warn" ? "bg-warn" : "bg-gradient-to-r from-cobalt to-[#4F82F5]";
+  const fill = tone === "ok" ? "bg-ok" : tone === "warn" ? "bg-warn" : "bg-gradient-to-r from-cobalt to-[rgb(var(--accent))]";
   return (
     <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="h-2 w-full overflow-hidden rounded-full bg-line">
       <div className={`h-full rounded-full transition-[width] duration-700 ${fill}`} style={{ width: `${pct}%` }} />
@@ -93,7 +93,7 @@ export function EmptyState({ icon = "sparkle", title, text, action }: { icon?: I
 }
 
 export function Notice({ tone = "ok", children }: { tone?: "ok" | "bad" | "info"; children: ReactNode }) {
-  const cls = tone === "ok" ? "border-ok/30 bg-ok/10 text-emerald-800" : tone === "bad" ? "border-bad/30 bg-bad/10 text-bad" : "border-cobalt/20 bg-surface text-cobalt-deep";
+  const cls = tone === "ok" ? "border-ok/30 bg-ok/10 text-ok" : tone === "bad" ? "border-bad/30 bg-bad/10 text-bad" : "border-cobalt/20 bg-surface text-cobalt-deep";
   return <p role={tone === "bad" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${cls}`}>{children}</p>;
 }
 

@@ -46,7 +46,7 @@ export function SignUpForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5" aria-busy={loading}>
       {serverError && (
-        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">{serverError}</div>
+        <div role="alert" className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">{serverError}</div>
       )}
       <TextField label="Full name" autoComplete="name" value={v.name} onChange={set("name")} onBlur={() => setErrors((p) => ({ ...p, name: validateName(v.name) }))} error={errors.name} placeholder="Your name" />
       <TextField label="Email" type="email" autoComplete="email" value={v.email} onChange={set("email")} onBlur={() => setErrors((p) => ({ ...p, email: validateEmail(v.email) }))} error={errors.email} placeholder="you@example.com" />

@@ -154,7 +154,7 @@ export function ProfilePage() {
             <ul className="mt-4 space-y-2 text-sm">
               {[...profileCompletionList(data)].map((f) => (
                 <li key={f.key} className="flex items-center gap-2">
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-full ${f.filled ? "bg-ok text-white" : "border border-line text-transparent"}`}><Icon name="check" className="h-3 w-3" /></span>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full ${f.filled ? "bg-ok text-onaccent" : "border border-line text-transparent"}`}><Icon name="check" className="h-3 w-3" /></span>
                   <span className={f.filled ? "text-ink" : "text-sub"}>{f.label}</span>
                 </li>
               ))}

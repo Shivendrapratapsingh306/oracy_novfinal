@@ -80,7 +80,7 @@ export function SettingsPage() {
           ) : (
             <div role="alertdialog" aria-label="Confirm reset" className="flex flex-wrap items-center gap-3 rounded-xl border border-bad/30 bg-bad/5 px-4 py-3">
               <p className="text-sm text-ink">Clear your saved profile, goals, plan and settings from this browser?</p>
-              <Button className="!bg-bad px-5 py-2.5 !shadow-none hover:!bg-red-700" onClick={() => { resetDashboard(session.email); setConfirmReset(false); }}>Yes, reset</Button>
+              <Button className="!bg-bad px-5 py-2.5 !shadow-none hover:!bg-bad" onClick={() => { resetDashboard(session.email); setConfirmReset(false); }}>Yes, reset</Button>
               <Button variant="outline" className="px-5 py-2.5" onClick={() => setConfirmReset(false)}>Cancel</Button>
             </div>
           )}

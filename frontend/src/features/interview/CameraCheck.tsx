@@ -7,9 +7,9 @@ import type { CameraHandle } from "./useCamera";
 
 function Step({ done, active, title, children }: { done: boolean; active?: boolean; title: string; children?: React.ReactNode }) {
   return (
-    <li className={`rounded-xl border p-4 ${done ? "border-emerald-200 bg-emerald-50/60" : active ? "border-cobalt/40 bg-cobalt/5" : "border-line"}`}>
+    <li className={`rounded-xl border p-4 ${done ? "border-ok/30 bg-ok/10" : active ? "border-cobalt/40 bg-cobalt/5" : "border-line"}`}>
       <p className="flex items-center gap-2 font-medium text-ink">
-        <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full text-xs ${done ? "bg-emerald-600 text-white" : "bg-line text-mute"}`}>{done ? "✓" : "•"}</span>
+        <span aria-hidden className={`grid h-6 w-6 place-items-center rounded-full text-xs ${done ? "bg-ok text-onaccent" : "bg-line text-mute"}`}>{done ? "✓" : "•"}</span>
         {title}
       </p>
       {children && <div className="mt-2 pl-8 text-sm text-ink/75">{children}</div>}
@@ -35,7 +35,7 @@ export function Swatches({ title, items }: { title: string; items: { name: strin
 }
 
 export function AttireTip({ result }: { result: AttireResult }) {
-  const tone = result.verdict === "works" ? "text-emerald-700" : result.verdict === "could-improve" ? "text-amber-800" : "text-mute";
+  const tone = result.verdict === "works" ? "text-ok" : result.verdict === "could-improve" ? "text-warn" : "text-mute";
   return (
     <div>
       <p className={`font-medium ${tone}`}>
@@ -88,7 +88,7 @@ export function CameraCheck({ camera, attire, setAttire, calibrated, setCalibrat
     <ol className="space-y-3">
       <Step done={camera.cameraOn} active={!camera.cameraOn} title="Camera on">
         {!camera.cameraOn && <Button variant="outline" onClick={() => void camera.start()} disabled={camera.starting}>{camera.starting ? "Opening camera…" : "Turn on camera"}</Button>}
-        {camera.issue && <p className="mt-2 text-red-700">{camera.issue}</p>}
+        {camera.issue && <p className="mt-2 text-bad">{camera.issue}</p>}
       </Step>
       <Step done={camera.trackingReady && Boolean(vision?.face)} active={camera.cameraOn} title="Face and body tracking">
         {camera.cameraOn && !camera.trackingReady && "Loading tracking models (first time takes a few seconds)…"}

@@ -21,9 +21,9 @@ export function TextField({ label, error, hint, id: inputId, ...rest }: FieldPro
       <label htmlFor={id} className="mb-2 block text-xs font-medium uppercase tracking-[0.16em] text-mute">
         {label}
       </label>
-      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className={`${inputClass} ${error ? "border-red-400" : "border-line"}`} {...rest} />
+      <input id={id} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className={`${inputClass} ${error ? "border-bad/50" : "border-line"}`} {...rest} />
       {error ? (
-        <p id={`${id}-err`} className="mt-2 text-sm text-red-600">{error}</p>
+        <p id={`${id}-err`} className="mt-2 text-sm text-bad">{error}</p>
       ) : hint ? (
         <p id={`${id}-hint`} className="mt-2 text-sm text-mute">{hint}</p>
       ) : null}
@@ -46,7 +46,7 @@ export function PasswordField({ label, error, hint, ...rest }: FieldProps) {
           type={visible ? "text" : "password"}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`${inputClass} pr-12 ${error ? "border-red-400" : "border-line"}`}
+          className={`${inputClass} pr-12 ${error ? "border-bad/50" : "border-line"}`}
           {...rest}
         />
         <button
@@ -60,7 +60,7 @@ export function PasswordField({ label, error, hint, ...rest }: FieldProps) {
         </button>
       </div>
       {error ? (
-        <p id={`${id}-err`} className="mt-2 text-sm text-red-600">{error}</p>
+        <p id={`${id}-err`} className="mt-2 text-sm text-bad">{error}</p>
       ) : hint ? (
         <p id={`${id}-hint`} className="mt-2 text-sm text-mute">{hint}</p>
       ) : null}

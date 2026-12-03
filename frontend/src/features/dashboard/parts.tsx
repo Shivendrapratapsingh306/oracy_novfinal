@@ -44,11 +44,11 @@ export function StrengthsAndFocus() {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-xl border border-ok/30 bg-ok/5 p-4">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-emerald-700">Strengths</p>
+        <p className="text-xs font-medium uppercase tracking-[0.14em] text-ok">Strengths</p>
         <ul className="mt-2 space-y-1 text-sm text-ink">{strengths.map((s) => <li key={s.key}>{s.label} <span className="font-mono text-sub">· {s.score}</span></li>)}</ul>
       </div>
       <div className="rounded-xl border border-warn/40 bg-warn/5 p-4">
-        <p className="text-xs font-medium uppercase tracking-[0.14em] text-amber-700">Improve next</p>
+        <p className="text-xs font-medium uppercase tracking-[0.14em] text-warn">Improve next</p>
         <ul className="mt-2 space-y-1 text-sm text-ink">{focus.map((s) => <li key={s.key}>{s.label} <span className="font-mono text-sub">· {s.score}</span></li>)}</ul>
       </div>
     </div>
@@ -69,7 +69,7 @@ export function WeekBars() {
         {days.map((d, i) => (
           <div key={d} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
             <div className="flex w-full flex-1 items-end rounded-lg bg-line/60">
-              <div className={`w-full rounded-lg ${d === today ? "bg-cobalt" : "bg-[#8FB0F6]"}`} style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] ? 6 : 0 }} />
+              <div className={`w-full rounded-lg ${d === today ? "bg-cobalt" : "bg-[rgb(var(--accent-deep))]"}`} style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] ? 6 : 0 }} />
             </div>
             <span className="text-[11px] text-sub">{new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "narrow" })}</span>
           </div>
@@ -90,7 +90,7 @@ export function TaskCheck({ id }: { id: string }) {
   return (
     <li>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 transition hover:bg-paper">
-        <input type="checkbox" checked={done} onChange={() => update((d) => toggleTask(d, id, today))} className="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-[#285FE8]" />
+        <input type="checkbox" checked={done} onChange={() => update((d) => toggleTask(d, id, today))} className="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-[rgb(var(--accent))]" />
         <span className="min-w-0 flex-1">
           <span className={`block text-sm ${done ? "text-sub line-through" : "text-ink"}`}>{task.title}</span>
           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-sub">

@@ -34,7 +34,7 @@ export function SavedReport() {
   return (
     <main id="main" className="mx-auto max-w-6xl px-5 pb-20 pt-28 sm:px-8">
       <p className="mb-2 text-sm"><Link href="/dashboard/history" className="text-cobalt hover:underline">← Interview history</Link></p>
-      {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" className="rounded-xl bg-bad/10 p-4 text-sm text-bad">{error}</p>}
       {!data && !error && <p className="text-sm text-mute">Loading report…</p>}
       {data && <>
         <h1 className="mb-1 font-display text-5xl">{data.role}</h1>

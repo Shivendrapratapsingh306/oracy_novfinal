@@ -94,9 +94,9 @@ export function InterviewSetup() {
               accept=".pdf,.docx"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               aria-invalid={errors.file ? true : undefined}
-              className="block w-full rounded-xl border border-dashed border-cobalt/30 bg-card p-5 text-sm text-ink/75 file:mr-4 file:rounded-full file:border-0 file:bg-cobalt file:px-4 file:py-2 file:text-sm file:font-medium file:text-white"
+              className="block w-full rounded-xl border border-dashed border-cobalt/30 bg-card p-5 text-sm text-ink/75 file:mr-4 file:rounded-full file:border-0 file:bg-cobalt file:px-4 file:py-2 file:text-sm file:font-medium file:text-onaccent"
             />
-            {errors.file && <p className="mt-2 text-sm text-red-600 font-medium">{errors.file}</p>}
+            {errors.file && <p className="mt-2 text-sm text-bad font-medium">{errors.file}</p>}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -106,7 +106,7 @@ export function InterviewSetup() {
           </div>
 
           {serverError && (
-            <div role="alert" className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div role="alert" className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">
               {serverError}
             </div>
           )}

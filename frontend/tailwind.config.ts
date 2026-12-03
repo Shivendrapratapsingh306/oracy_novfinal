@@ -5,19 +5,20 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Future Minimal palette
-        paper: "#F7F9FC",            // page background
-        ink: { DEFAULT: "#151C2C", soft: "#3B465C" }, // deep slate text
-        line: "#E5EBF4",             // borders and subtle surfaces
-        card: "#FFFFFF",             // cards
-        cobalt: { DEFAULT: "#285FE8", deep: "#1D49B8", tint: "#EAF0FD" }, // electric cobalt
-        mute: { DEFAULT: "#5F6B82", 2: "#8A94A8" },
-        // Dashboard additions
-        surface: "#EEF3FF",          // light blue surfaces
-        sub: "#64748B",              // secondary text
-        ok: "#10B981",               // success
-        warn: "#F59E0B",             // warning
-        bad: "#DC2626",              // error
+        // Ink & Champagne. Values live in CSS variables (src/styles/globals.css) so light/dark share one set of names.
+        // "cobalt" is kept as the name of the brand accent (now champagne gold) so existing components follow the theme.
+        paper: "rgb(var(--paper) / <alpha-value>)",
+        ink: { DEFAULT: "rgb(var(--ink) / <alpha-value>)", soft: "rgb(var(--ink-soft) / <alpha-value>)" },
+        line: "rgb(var(--line) / <alpha-value>)",
+        card: "rgb(var(--card) / <alpha-value>)",
+        cobalt: { DEFAULT: "rgb(var(--accent) / <alpha-value>)", deep: "rgb(var(--accent-deep) / <alpha-value>)", tint: "rgb(var(--accent-tint) / <alpha-value>)" },
+        onaccent: "rgb(var(--on-accent) / <alpha-value>)",
+        mute: { DEFAULT: "rgb(var(--mute) / <alpha-value>)", 2: "rgb(var(--mute-2) / <alpha-value>)" },
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        sub: "rgb(var(--mute) / <alpha-value>)",
+        ok: "rgb(var(--ok) / <alpha-value>)",
+        warn: "rgb(var(--warn) / <alpha-value>)",
+        bad: "rgb(var(--bad) / <alpha-value>)",
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
@@ -30,8 +31,8 @@ const config: Config = {
         title: ["clamp(1.6rem, 2.6vw, 2.4rem)", { lineHeight: "1.05", letterSpacing: "-0.015em" }],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(21,28,44,0.04), 0 12px 32px -12px rgba(21,28,44,0.10)",
-        lift: "0 24px 60px -24px rgba(40,95,232,0.28)",
+        card: "0 1px 2px rgb(0 0 0 / 0.06), 0 16px 40px -16px rgb(0 0 0 / 0.35)",
+        lift: "0 24px 60px -24px rgb(var(--accent) / 0.35)",
       },
       maxWidth: { page: "1400px" },
     },

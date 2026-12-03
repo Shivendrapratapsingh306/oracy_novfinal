@@ -20,7 +20,7 @@ type Mode = "realtime" | "offline";
 const pct = (part: number, whole: number) => (whole >= 10 ? Math.round((100 * part) / whole) : null);
 
 function Gauge({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "good" | "adjust" | "idle" }) {
-  const color = tone === "good" ? "text-emerald-700" : tone === "adjust" ? "text-amber-700" : "text-ink";
+  const color = tone === "good" ? "text-ok" : tone === "adjust" ? "text-warn" : "text-ink";
   return (
     <div className="rounded-xl border border-line bg-card px-4 py-3">
       <p className="text-xs text-mute">{label}</p>
@@ -34,11 +34,11 @@ function InterviewerTile({ speaking, listening, mode, caption, latencyMs }: {
   speaking: boolean; listening: boolean; mode: Mode; caption: string; latencyMs: number | null;
 }) {
   return (
-    <section aria-label="Interviewer" className="relative flex min-h-[300px] flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#1d2742] to-[#111827] text-white">
+    <section aria-label="Interviewer" className="relative flex min-h-[300px] flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#1b1913] to-[#0b0b0c] text-white">
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
         <div className="relative grid place-items-center">
           {speaking && <span className="absolute h-36 w-36 animate-ping rounded-full bg-cobalt/30 motion-reduce:animate-none" aria-hidden />}
-          <div className={`grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cobalt to-[#7aa2ff] font-display text-5xl shadow-lift transition-transform ${speaking ? "scale-105" : ""}`}>M</div>
+          <div className={`grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cobalt to-[#d8ba85] font-display text-5xl shadow-lift transition-transform ${speaking ? "scale-105" : ""}`}>M</div>
         </div>
         <div className="text-center">
           <p className="font-medium">Maya · Interviewer</p>
@@ -266,12 +266,12 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           <h1 className="font-display text-5xl text-ink">{report ? "Your interview report" : live ? "Live interview" : "Get ready"}</h1>
         </div>
         <div className="flex items-center gap-3">
-          {live && <span className="rounded-full bg-red-600 px-3 py-1 font-mono text-xs text-white">● {timestamp(elapsedMs)}</span>}
+          {live && <span className="rounded-full bg-bad px-3 py-1 font-mono text-xs text-onaccent">● {timestamp(elapsedMs)}</span>}
           <Button variant="ghost" onClick={() => { endInterview(); camera.stop(); onExit(); }}>Back to setup</Button>
         </div>
       </header>
 
-      {state === "error" && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{session.error}</p>}
+      {state === "error" && <p role="alert" className="mb-5 rounded-xl bg-bad/10 p-4 text-sm text-bad">{session.error}</p>}
 
       {!report && (
         <div className={`grid gap-6 ${live || state === "finishing" ? "lg:grid-cols-2" : "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"}`}>
@@ -282,9 +282,9 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             <div className="relative aspect-video bg-ink">
               <video ref={camera.videoRef} className="h-full w-full -scale-x-100 object-cover" autoPlay playsInline muted aria-label="Your camera preview" />
               {!camera.cameraOn && <div className="absolute inset-0 grid place-items-center text-sm text-white/80">{camera.starting ? "Opening camera…" : "Camera off"}</div>}
-              {!live && camera.trackingReady && <span className="absolute left-1/2 top-3 h-3 w-3 -translate-x-1/2 rounded-full bg-red-500 ring-4 ring-red-500/30" title="Look here: near your camera lens" />}
-              {hint && <p role="status" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-ink/85 px-4 py-2 text-sm text-white shadow-lift">{hint.text}</p>}
-              {camera.vision && <span className="absolute right-3 top-3 rounded-full bg-ink/70 px-2 py-0.5 font-mono text-[11px] text-white">{camera.vision.fps} fps</span>}
+              {!live && camera.trackingReady && <span className="absolute left-1/2 top-3 h-3 w-3 -translate-x-1/2 rounded-full bg-bad/100 ring-4 ring-bad/30" title="Look here: near your camera lens" />}
+              {hint && <p role="status" className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-sm text-white shadow-lift">{hint.text}</p>}
+              {camera.vision && <span className="absolute right-3 top-3 rounded-full bg-black/65 px-2 py-0.5 font-mono text-[11px] text-white">{camera.vision.fps} fps</span>}
             </div>
             {(live || state === "finishing") && (
               <div className="flex flex-wrap items-center gap-2 p-4">
@@ -338,8 +338,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
               <p>Tone: <strong className="capitalize">{answer?.tone?.tone?.label ?? "—"}</strong></p>
               <p className="mt-1">Volume: <strong>{metrics?.volume_dbfs != null ? `${metrics.volume_dbfs} dBFS` : "—"}</strong>{metrics?.volume_dbfs != null && metrics.volume_dbfs < -38 ? " (quiet)" : ""}</p>
               <p className="mt-1">Long pauses: <strong>{metrics?.rolling_pauses ?? "—"}</strong></p>
-              {(answer?.grammar.length ?? 0) > 0 && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2">“{answer!.grammar[answer!.grammar.length - 1].original}” → <strong>“{answer!.grammar[answer!.grammar.length - 1].suggestion}”</strong></p>}
-              {metrics?.speech_available === false && <p className="mt-2 text-red-700">The speech model is unavailable on the server.</p>}
+              {(answer?.grammar.length ?? 0) > 0 && <p className="mt-2 rounded-lg bg-warn/10 px-3 py-2">“{answer!.grammar[answer!.grammar.length - 1].original}” → <strong>“{answer!.grammar[answer!.grammar.length - 1].suggestion}”</strong></p>}
+              {metrics?.speech_available === false && <p className="mt-2 text-bad">The speech model is unavailable on the server.</p>}
               <p className="mt-3 text-xs text-mute">Camera and voice signals are practice estimates, not judgements about you.</p>
             </div>
           </section>

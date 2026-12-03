@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -166,6 +167,7 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
                 <li aria-current="page" className="truncate font-medium text-ink">{current?.label ?? "Overview"}</li>
               </ol>
             </nav>
+            <ThemeToggle />
             <NotificationMenu />
             <ProfileMenu onSignOut={handleSignOut} />
           </header>

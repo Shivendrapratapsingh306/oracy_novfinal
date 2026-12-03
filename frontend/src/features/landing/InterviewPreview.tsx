@@ -80,7 +80,7 @@ export function InterviewPreview() {
                     aria-selected={active === i}
                     aria-controls="preview-panel"
                     onClick={() => setActive(i)}
-                    className={`rounded-full px-4 py-2 text-sm transition ${active === i ? "bg-cobalt text-white" : "border border-line text-ink/70 hover:border-cobalt hover:text-cobalt"}`}
+                    className={`rounded-full px-4 py-2 text-sm transition ${active === i ? "bg-cobalt text-onaccent" : "border border-line text-ink/70 hover:border-cobalt hover:text-cobalt"}`}
                   >
                     {x.tab}
                   </button>

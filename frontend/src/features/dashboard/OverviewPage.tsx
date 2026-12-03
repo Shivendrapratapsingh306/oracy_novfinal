@@ -63,7 +63,7 @@ export function OverviewPage() {
           </div>
 
           <div className="flex items-center justify-center lg:justify-end">
-            <div className="w-full max-w-[240px] rounded-[28px] border border-line bg-white p-4 shadow-card">
+            <div className="w-full max-w-[240px] rounded-[28px] border border-line bg-card p-4 shadow-card">
               <div className="relative flex justify-center">
                 <Avatar name={profileName} photo={data.profile.photo} size={132} />
                 <Link
@@ -118,7 +118,7 @@ export function OverviewPage() {
         <section aria-labelledby="next-h" className="min-w-0 rounded-2xl border border-cobalt/20 bg-gradient-to-br from-surface to-white p-5 shadow-card sm:p-6 lg:col-span-7">
           <CardHeader id="next-h" title="Your next step" />
           <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cobalt text-white shadow-lift"><Icon name="sparkle" /></span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cobalt text-onaccent shadow-lift"><Icon name="sparkle" /></span>
             <div className="min-w-0">
               <h3 className="text-xl font-medium text-ink">{next.title}</h3>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -175,7 +175,7 @@ export function OverviewPage() {
               <div className="mt-5"><ButtonLink href="/dashboard/profile" variant="outline" className="px-5 py-2.5">Complete profile</ButtonLink></div>
             </>
           ) : (
-            <p className="mt-5 text-sm text-emerald-700">Your profile is complete.</p>
+            <p className="mt-5 text-sm text-ok">Your profile is complete.</p>
           )}
         </Card>
 

@@ -2,31 +2,64 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --paper: #f7f9fc;
-  --ink: #151c2c;
-  --line: #e5ebf4;
-  --cobalt: #285fe8;
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: 11 11 12;
+  --card: 20 20 22;
+  --surface: 27 26 24;
+  --ink: 243 237 224;
+  --ink-soft: 207 199 182;
+  --line: 44 43 39;
+  --accent: 216 186 133;
+  --accent-deep: 232 208 160;
+  --accent-tint: 38 33 24;
+  --on-accent: 14 12 8;
+  --mute: 154 148 134;
+  --mute-2: 111 106 95;
+  --ok: 108 192 150;
+  --warn: 226 176 84;
+  --bad: 236 122 112;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --paper: 246 241 231;
+  --card: 255 253 248;
+  --surface: 238 231 217;
+  --ink: 20 18 15;
+  --ink-soft: 58 53 45;
+  --line: 224 216 200;
+  --accent: 122 92 37;
+  --accent-deep: 94 69 22;
+  --accent-tint: 240 230 208;
+  --on-accent: 255 250 240;
+  --mute: 110 103 90;
+  --mute-2: 138 130 115;
+  --ok: 22 128 84;
+  --warn: 160 100 10;
+  --bad: 184 50 42;
 }
 
 html {
   scroll-behavior: smooth;
-  background: var(--paper);
+  background: rgb(var(--paper));
 }
 
 body {
+  transition: background-color 0.4s var(--ease), color 0.4s var(--ease);
   @apply bg-paper font-sans text-ink antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: var(--cobalt);
-  color: #fff;
+  background: rgb(var(--accent));
+  color: rgb(var(--on-accent));
 }
 
 :focus-visible {
-  outline: 2px solid var(--cobalt);
+  outline: 2px solid rgb(var(--accent));
   outline-offset: 3px;
 }
 
@@ -110,7 +143,7 @@ body {
 
 .outline-text {
   color: transparent;
-  -webkit-text-stroke: 1px rgba(40, 95, 232, 0.28);
+  -webkit-text-stroke: 1px rgb(var(--accent) / 0.35);
 }
 
 details > summary { list-style: none; }
@@ -137,8 +170,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* ---------- Hero helpers ---------- */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgba(40, 95, 232, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(40, 95, 232, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgb(var(--accent) / 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(var(--accent) / 0.08) 1px, transparent 1px);
   background-size: 72px 72px;
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
   mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
