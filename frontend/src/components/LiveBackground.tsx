@@ -14,12 +14,12 @@ void main(){
   vec2 uv=gl_FragCoord.xy/r.xy;uv.x*=r.x/r.y;
   vec2 q=vec2(fbm(uv*1.4+t*.035),fbm(uv*1.4+vec2(5.2,1.3)-t*.03));
   float f=fbm(uv*1.2+2.2*q+vec2(t*.02,-t*.015));
-  vec3 base=vec3(.965,.965,.988);
-  vec3 sky=vec3(.91,.895,.992);
-  vec3 cobalt=vec3(.84,.80,.985);
+  vec3 base=vec3(.945,.905,.84);
+  vec3 sky=vec3(.915,.865,.79);
+  vec3 cobalt=vec3(.76,.80,.86);
   vec3 c=mix(base,sky,smoothstep(.25,.7,f));
   c=mix(c,cobalt,smoothstep(.55,.95,f)*.55);
-  vec3 dk=mix(vec3(.039,.043,.102),vec3(.17,.13,.40),smoothstep(.3,.95,f)*.8);
+  vec3 dk=mix(vec3(.060,.088,.150),vec3(.145,.205,.31),smoothstep(.3,.95,f)*.8);
   gl_FragColor=vec4(mix(c,dk,d),1.);
 }`;
 

@@ -35,11 +35,11 @@ function InterviewerTile({ speaking, listening, mode, caption, latencyMs }: {
   speaking: boolean; listening: boolean; mode: Mode; caption: string; latencyMs: number | null;
 }) {
   return (
-    <section aria-label="Interviewer" className="relative flex min-h-[300px] flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#1d2742] to-[#111827] text-white">
+    <section aria-label="Interviewer" className="relative flex min-h-[300px] flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#25344f] to-[#121a2a] text-white">
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
         <div className="relative grid place-items-center">
           {speaking && <span className="absolute h-36 w-36 animate-ping rounded-full bg-cobalt/30 motion-reduce:animate-none" aria-hidden />}
-          <div className={`grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cobalt to-[#7aa2ff] font-display text-5xl shadow-lift transition-transform ${speaking ? "scale-105" : ""}`}>M</div>
+          <div className={`grid h-28 w-28 place-items-center rounded-full bg-gradient-to-br from-cobalt to-[#617891] font-display text-5xl shadow-lift transition-transform ${speaking ? "scale-105" : ""}`}>M</div>
         </div>
         <div className="text-center">
           <p className="font-medium">Maya · Interviewer</p>

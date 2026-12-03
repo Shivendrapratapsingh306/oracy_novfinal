@@ -3,27 +3,30 @@
 @tailwind utilities;
 
 :root {
-  --paper: #f6f7fb;
-  --ink: #0e1226;
-  --line: #e2e4f1;
-  --cobalt: #5b50e8;
+  /* Navy palette: Tan page, Space Cadet text + buttons, Caput Mortuum accent, Slate Gray glow, Coffee warmth */
+  --paper: #eee4d3;
+  --ink: #25344f;
+  --line: #dcc8a8;
+  --cobalt: #25344f;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --c-paper: 246 247 251; --c-ink: 14 18 38; --c-ink-soft: 58 63 92; --c-line: 226 228 241;
-  --c-card: 255 255 255; --c-cobalt: 91 80 232; --c-cobalt-deep: 67 56 190; --c-cobalt-tint: 238 236 253;
-  --c-mute: 96 103 130; --c-mute-2: 140 146 170; --c-surface: 240 239 254; --c-sub: 100 108 135;
-  --c-onaccent: 255 255 255;
+  --c-paper: 238 228 211; --c-ink: 37 52 79; --c-ink-soft: 70 86 112; --c-line: 220 200 168;
+  --c-card: 249 244 235; --c-cobalt: 37 52 79; --c-cobalt-deep: 111 77 56; --c-cobalt-tint: 226 224 218;
+  --c-mute: 92 108 134; --c-mute-2: 140 152 172; --c-surface: 232 221 202; --c-sub: 97 120 145;
+  --c-crimson: 99 32 36; --c-coffee: 111 77 56;
+  --c-onaccent: 249 244 235;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --paper: #0a0b1a;
-  --ink: #ececfa;
-  --line: #26284a;
-  --cobalt: #8a80ff;
-  --c-paper: 10 11 26; --c-ink: 236 236 250; --c-ink-soft: 192 194 224; --c-line: 38 40 74;
-  --c-card: 18 19 40; --c-cobalt: 138 128 255; --c-cobalt-deep: 178 171 255; --c-cobalt-tint: 33 31 76;
-  --c-mute: 160 164 200; --c-mute-2: 120 124 160; --c-surface: 22 23 52; --c-sub: 150 154 190;
-  --c-onaccent: 10 11 26;
+  --paper: #121a2a;
+  --ink: #f0e4d0;
+  --line: #3a4a66;
+  --cobalt: #d5b893;
+  --c-paper: 18 26 42; --c-ink: 240 228 208; --c-ink-soft: 213 184 147; --c-line: 58 74 102;
+  --c-card: 28 40 62; --c-cobalt: 213 184 147; --c-cobalt-deep: 235 214 182; --c-cobalt-tint: 45 58 82;
+  --c-mute: 156 172 194; --c-mute-2: 120 136 160; --c-surface: 37 52 79; --c-sub: 140 158 182;
+  --c-crimson: 214 128 130; --c-coffee: 176 130 96;
+  --c-onaccent: 18 26 42;
   color-scheme: dark;
 }
 
@@ -127,7 +130,7 @@ body {
 
 .outline-text {
   color: transparent;
-  -webkit-text-stroke: 1px rgba(91, 80, 232, 0.28);
+  -webkit-text-stroke: 1px rgba(97, 120, 145, 0.4);
 }
 
 details > summary { list-style: none; }
@@ -154,8 +157,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* ---------- Hero helpers ---------- */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgba(91, 80, 232, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(91, 80, 232, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(97, 120, 145, 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(97, 120, 145, 0.12) 1px, transparent 1px);
   background-size: 72px 72px;
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
   mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);

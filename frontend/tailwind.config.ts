@@ -11,6 +11,8 @@ const config: Config = {
         line: "rgb(var(--c-line) / <alpha-value>)",             // borders and subtle surfaces
         card: "rgb(var(--c-card) / <alpha-value>)",             // cards
         cobalt: { DEFAULT: "rgb(var(--c-cobalt) / <alpha-value>)", deep: "rgb(var(--c-cobalt-deep) / <alpha-value>)", tint: "rgb(var(--c-cobalt-tint) / <alpha-value>)" }, // electric cobalt
+        crimson: "rgb(var(--c-crimson) / <alpha-value>)", // accent words
+        coffee: "rgb(var(--c-coffee) / <alpha-value>)",
         mute: { DEFAULT: "rgb(var(--c-mute) / <alpha-value>)", 2: "rgb(var(--c-mute-2) / <alpha-value>)" },
         // Dashboard additions
         onaccent: "rgb(var(--c-onaccent) / <alpha-value>)", // text on the accent colour

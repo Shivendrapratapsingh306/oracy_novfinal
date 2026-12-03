@@ -58,7 +58,7 @@ export function SplitText({ text, accent, as = "h2", className = "", delay = 0 }
         return (
           <span key={i} aria-hidden="true">
             <span className="w" style={{ "--i": i } as CSSProperties}>
-              <span className={isAccent ? "font-display italic text-cobalt" : ""}>{word}</span>
+              <span className={isAccent ? "font-display italic text-crimson" : ""}>{word}</span>
             </span>
             {i < words.length - 1 ? " " : ""}
           </span>
