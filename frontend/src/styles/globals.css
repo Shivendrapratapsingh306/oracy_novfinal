@@ -3,25 +3,27 @@
 @tailwind utilities;
 
 :root {
-  --paper: #f7f9fc;
-  --ink: #151c2c;
-  --line: #e5ebf4;
-  --cobalt: #285fe8;
+  --paper: #f6f7fb;
+  --ink: #0e1226;
+  --line: #e2e4f1;
+  --cobalt: #5b50e8;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --c-paper: 247 249 252; --c-ink: 21 28 44; --c-ink-soft: 59 70 92; --c-line: 229 235 244;
-  --c-card: 255 255 255; --c-cobalt: 40 95 232; --c-cobalt-deep: 29 73 184; --c-cobalt-tint: 234 240 253;
-  --c-mute: 95 107 130; --c-mute-2: 138 148 168; --c-surface: 238 243 255; --c-sub: 100 116 139;
+  --c-paper: 246 247 251; --c-ink: 14 18 38; --c-ink-soft: 58 63 92; --c-line: 226 228 241;
+  --c-card: 255 255 255; --c-cobalt: 91 80 232; --c-cobalt-deep: 67 56 190; --c-cobalt-tint: 238 236 253;
+  --c-mute: 96 103 130; --c-mute-2: 140 146 170; --c-surface: 240 239 254; --c-sub: 100 108 135;
+  --c-onaccent: 255 255 255;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --paper: #0b1020;
-  --ink: #e8edf8;
-  --line: #243049;
-  --cobalt: #5b8cff;
-  --c-paper: 11 16 32; --c-ink: 232 237 248; --c-ink-soft: 190 200 220; --c-line: 36 48 73;
-  --c-card: 19 27 47; --c-cobalt: 91 140 255; --c-cobalt-deep: 150 180 255; --c-cobalt-tint: 28 42 82;
-  --c-mute: 160 172 196; --c-mute-2: 120 133 160; --c-surface: 22 32 58; --c-sub: 148 163 184;
+  --paper: #0a0b1a;
+  --ink: #ececfa;
+  --line: #26284a;
+  --cobalt: #8a80ff;
+  --c-paper: 10 11 26; --c-ink: 236 236 250; --c-ink-soft: 192 194 224; --c-line: 38 40 74;
+  --c-card: 18 19 40; --c-cobalt: 138 128 255; --c-cobalt-deep: 178 171 255; --c-cobalt-tint: 33 31 76;
+  --c-mute: 160 164 200; --c-mute-2: 120 124 160; --c-surface: 22 23 52; --c-sub: 150 154 190;
+  --c-onaccent: 10 11 26;
   color-scheme: dark;
 }
 
@@ -125,7 +127,7 @@ body {
 
 .outline-text {
   color: transparent;
-  -webkit-text-stroke: 1px rgba(40, 95, 232, 0.28);
+  -webkit-text-stroke: 1px rgba(91, 80, 232, 0.28);
 }
 
 details > summary { list-style: none; }
@@ -152,8 +154,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* ---------- Hero helpers ---------- */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgba(40, 95, 232, 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(40, 95, 232, 0.07) 1px, transparent 1px);
+    linear-gradient(to right, rgba(91, 80, 232, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(91, 80, 232, 0.07) 1px, transparent 1px);
   background-size: 72px 72px;
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
   mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);

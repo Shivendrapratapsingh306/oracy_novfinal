@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import { SmoothScroll } from "@/components/SmoothScroll";
 import { ParticleLinks } from "@/components/ParticleLinks";
 import { LiveBackground } from "@/components/LiveBackground";
 
-const display = Instrument_Serif({ weight: "400", style: ["normal", "italic"], subsets: ["latin"], variable: "--font-display", display: "swap" });
-const sans = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+const display = Fraunces({ weight: ["400", "500"], style: ["normal", "italic"], subsets: ["latin"], variable: "--font-display", display: "swap" });
+const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F7F9FC",
+  themeColor: "#F6F7FB",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

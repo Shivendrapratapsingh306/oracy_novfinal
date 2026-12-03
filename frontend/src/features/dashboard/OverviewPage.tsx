@@ -41,7 +41,7 @@ export function OverviewPage() {
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {/* Welcome */}
-      <section aria-labelledby="welcome" className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-white via-white to-surface p-6 shadow-card sm:p-8">
+      <section aria-labelledby="welcome" className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-card via-card to-surface p-6 shadow-card sm:p-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.8fr)_190px_260px] lg:items-center">
           <div>
             <p className="text-sm font-medium text-cobalt">{greeting}</p>
@@ -66,14 +66,14 @@ export function OverviewPage() {
           <div className="hidden lg:block"><OrbHero /></div>
 
           <div className="flex items-center justify-center lg:justify-end">
-            <div className="w-full max-w-[240px] rounded-[28px] border border-line bg-white p-4 shadow-card">
+            <div className="w-full max-w-[240px] rounded-[28px] border border-line bg-card p-4 shadow-card">
               <div className="relative flex justify-center">
                 <Avatar name={profileName} photo={data.profile.photo} size={132} />
                 <Link
                   href="/dashboard/profile#pr-photo"
                   aria-label="Edit profile photo"
                   title="Edit profile photo"
-                  className="absolute bottom-0 right-[calc(50%-4.125rem)] flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink shadow-card transition hover:border-cobalt hover:text-cobalt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+                  className="absolute bottom-0 right-[calc(50%-4.125rem)] flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-ink shadow-card transition hover:border-cobalt hover:text-cobalt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
                 >
                   <Icon name="edit" className="h-4 w-4" />
                 </Link>
@@ -118,10 +118,10 @@ export function OverviewPage() {
         </Card>
 
         {/* Next best action */}
-        <section aria-labelledby="next-h" className="min-w-0 rounded-2xl border border-cobalt/20 bg-gradient-to-br from-surface to-white p-5 shadow-card sm:p-6 lg:col-span-7">
+        <section aria-labelledby="next-h" className="min-w-0 rounded-2xl border border-cobalt/20 bg-gradient-to-br from-surface to-card p-5 shadow-card sm:p-6 lg:col-span-7">
           <CardHeader id="next-h" title="Your next step" />
           <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cobalt text-white shadow-lift"><Icon name="sparkle" /></span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-cobalt text-onaccent shadow-lift"><Icon name="sparkle" /></span>
             <div className="min-w-0">
               <h3 className="text-xl font-medium text-ink">{next.title}</h3>
               <div className="mt-3 flex flex-wrap gap-2">

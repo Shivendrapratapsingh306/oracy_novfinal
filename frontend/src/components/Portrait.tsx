@@ -19,42 +19,42 @@ export function PortraitArt({ landmarks = false }: { landmarks?: boolean }) {
     <svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" className="h-full w-full" role="img" aria-label="Abstract illustration of a candidate silhouette with facial landmark and waveform graphics">
       <defs>
         <radialGradient id={id("bg")} cx="68%" cy="28%" r="85%">
-          <stop offset="0" stopColor="#DCE7FD" />
-          <stop offset="0.6" stopColor="#EEF3FC" />
-          <stop offset="1" stopColor="#F7F9FC" />
+          <stop offset="0" stopColor="#E4E1FD" />
+          <stop offset="0.6" stopColor="#F1F0FD" />
+          <stop offset="1" stopColor="#F6F7FB" />
         </radialGradient>
         <linearGradient id={id("body")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5C86F0" />
-          <stop offset="1" stopColor="#285FE8" />
+          <stop offset="0" stopColor="#8A80F5" />
+          <stop offset="1" stopColor="#5B50E8" />
         </linearGradient>
         <linearGradient id={id("head")} x1="0.2" y1="0" x2="0.9" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#C9D8F8" />
+          <stop offset="1" stopColor="#D6D1F8" />
         </linearGradient>
         <linearGradient id={id("fade")} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.6" stopColor="#F7F9FC" stopOpacity="0" />
-          <stop offset="1" stopColor="#F7F9FC" stopOpacity="0.9" />
+          <stop offset="0.6" stopColor="#F6F7FB" stopOpacity="0" />
+          <stop offset="1" stopColor="#F6F7FB" stopOpacity="0.9" />
         </linearGradient>
       </defs>
 
       <rect width="800" height="1000" fill={`url(#${id("bg")})`} />
 
       {BARS.map((h, i) => (
-        <rect key={i} x={20 + i * 24.5} y={560 - h * 2.2} width="9" height={h * 4.4} rx="4.5" fill="#285FE8" opacity="0.08" />
+        <rect key={i} x={20 + i * 24.5} y={560 - h * 2.2} width="9" height={h * 4.4} rx="4.5" fill="#5B50E8" opacity="0.08" />
       ))}
 
       {/* shoulders */}
       <path d="M90 1000C100 800 250 735 400 715C550 735 700 800 710 1000Z" fill={`url(#${id("body")})`} opacity="0.92" />
       <path d="M400 735L360 830L400 1000L440 830Z" fill="#FFFFFF" opacity="0.9" />
       {/* neck + head */}
-      <path d="M352 630V735C372 752 428 752 448 735V630Z" fill="#B7C9F3" />
-      <ellipse cx="400" cy="500" rx="118" ry="150" fill={`url(#${id("head")})`} stroke="#285FE8" strokeOpacity="0.25" />
-      <path d="M280 490C262 340 378 292 442 318C514 346 536 424 520 490C502 418 444 384 400 384C350 388 300 424 280 490Z" fill="#151C2C" opacity="0.9" />
+      <path d="M352 630V735C372 752 428 752 448 735V630Z" fill="#C3BEF3" />
+      <ellipse cx="400" cy="500" rx="118" ry="150" fill={`url(#${id("head")})`} stroke="#5B50E8" strokeOpacity="0.25" />
+      <path d="M280 490C262 340 378 292 442 318C514 346 536 424 520 490C502 418 444 384 400 384C350 388 300 424 280 490Z" fill="#0E1226" opacity="0.9" />
 
       <rect width="800" height="1000" fill={`url(#${id("fade")})`} />
 
       {landmarks && (
-        <g fill="none" stroke="#285FE8" strokeWidth="1.5" opacity="0.95">
+        <g fill="none" stroke="#5B50E8" strokeWidth="1.5" opacity="0.95">
           <path d="M335 492L365 486L395 492M405 492L435 486L465 492" strokeOpacity="0.8" />
           <path d="M400 500L388 548H412Z" strokeOpacity="0.55" />
           <path d="M370 590C390 602 410 602 430 590" strokeOpacity="0.8" />
@@ -62,12 +62,12 @@ export function PortraitArt({ landmarks = false }: { landmarks?: boolean }) {
           <path d="M232 770L400 735L568 770" strokeDasharray="6 6" strokeOpacity="0.7" />
           <path d="M365 489L618 470" strokeDasharray="3 6" strokeOpacity="0.9" />
           {pts.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="3.5" fill="#285FE8" stroke="#fff" strokeWidth="1.5" />
+            <circle key={i} cx={x} cy={y} r="3.5" fill="#5B50E8" stroke="#fff" strokeWidth="1.5" />
           ))}
-          <circle cx="232" cy="770" r="5" fill="#fff" stroke="#285FE8" />
-          <circle cx="568" cy="770" r="5" fill="#fff" stroke="#285FE8" />
+          <circle cx="232" cy="770" r="5" fill="#fff" stroke="#5B50E8" />
+          <circle cx="568" cy="770" r="5" fill="#fff" stroke="#5B50E8" />
           <circle cx="618" cy="470" r="9" />
-          <path d="M60 130V60H130M740 130V60H670M60 870V940H130M740 870V940H670" stroke="#151C2C" strokeWidth="2" strokeOpacity="0.35" />
+          <path d="M60 130V60H130M740 130V60H670M60 870V940H130M740 870V940H670" stroke="#0E1226" strokeWidth="2" strokeOpacity="0.35" />
         </g>
       )}
     </svg>

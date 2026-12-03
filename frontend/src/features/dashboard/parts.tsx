@@ -69,7 +69,7 @@ export function WeekBars() {
         {days.map((d, i) => (
           <div key={d} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
             <div className="flex w-full flex-1 items-end rounded-lg bg-line/60">
-              <div className={`w-full rounded-lg ${d === today ? "bg-cobalt" : "bg-[#8FB0F6]"}`} style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] ? 6 : 0 }} />
+              <div className={`w-full rounded-lg ${d === today ? "bg-cobalt" : "bg-cobalt/35"}`} style={{ height: `${(counts[i] / max) * 100}%`, minHeight: counts[i] ? 6 : 0 }} />
             </div>
             <span className="text-[11px] text-sub">{new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { weekday: "narrow" })}</span>
           </div>

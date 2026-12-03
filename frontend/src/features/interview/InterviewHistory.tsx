@@ -23,7 +23,7 @@ function Trend({ label, values, unit = "", better }: { label: string; values: (n
       <p className="text-xs text-mute">{label}</p>
       <p className="mt-1 font-display text-2xl tabular-nums">{points[points.length - 1]}{unit}
         <span className={`ml-2 text-xs ${good ? "text-emerald-700" : "text-amber-700"}`}>{change > 0 ? "+" : ""}{Math.round(change * 10) / 10}</span></p>
-      <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-10 w-full" aria-hidden><path d={path} fill="none" stroke="#285FE8" strokeWidth="2" /></svg>
+      <svg viewBox={`0 0 ${w} ${h}`} className="mt-2 h-10 w-full" aria-hidden><path d={path} fill="none" stroke="rgb(var(--c-cobalt))" strokeWidth="2" /></svg>
     </div>
   );
 }
