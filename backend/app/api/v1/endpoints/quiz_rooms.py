@@ -5,6 +5,7 @@ relays WebRTC signalling and small quiz messages; camera, microphone and screen 
 Rooms live in memory (single server), so they disappear on restart, which is fine for a live session.
 """
 import json
+import os
 import secrets
 import time
 from typing import Literal
@@ -20,6 +21,27 @@ MAX_GUESTS = 5
 ROOM_TTL_SECONDS = 4 * 3600
 MAX_MESSAGE_BYTES = 200_000
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+@router.get("/quiz/turn")
+async def turn_servers() -> dict:
+    """Short-lived TURN credentials from Cloudflare (optional). Returns an empty list when not configured."""
+    key_id, token = os.getenv("CF_TURN_KEY_ID"), os.getenv("CF_TURN_API_TOKEN")
+    if not key_id or not token:
+        return {"iceServers": []}
+    try:
+        import httpx
+
+        async with httpx.AsyncClient(timeout=8) as client:
+            response = await client.post(
+                f"https://rtc.live.cloudflare.com/v1/turn/keys/{key_id}/credentials/generate-ice-servers",
+                headers={"Authorization": f"Bearer {token}"}, json={"ttl": 4 * 3600},
+            )
+        response.raise_for_status()
+        servers = response.json().get("iceServers", [])
+        return {"iceServers": servers if isinstance(servers, list) else []}
+    except Exception:  # noqa: BLE001 - video still tries direct connections
+        return {"iceServers": []}
 
 
 class Member:

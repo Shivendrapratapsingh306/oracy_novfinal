@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { siteConfig } from "@/lib/site";
+import { getTurnServers } from "@/services/api";
 import type { QuizQuestion } from "./questionBank";
 import type { QuizStatus } from "./QuizRoom";
 
@@ -8,9 +9,9 @@ export interface Tiles { cam?: MediaStream; screen?: MediaStream }
 export type RoomState = "idle" | "connecting" | "lobby" | "error" | "ended";
 
 const turn = process.env.NEXT_PUBLIC_TURN_URL
-  ? [{ urls: process.env.NEXT_PUBLIC_TURN_URL, username: process.env.NEXT_PUBLIC_TURN_USER, credential: process.env.NEXT_PUBLIC_TURN_PASS }]
+  ? [{ urls: process.env.NEXT_PUBLIC_TURN_URL.split(",").map((u) => u.trim()), username: process.env.NEXT_PUBLIC_TURN_USER, credential: process.env.NEXT_PUBLIC_TURN_PASS }]
   : [];
-const RTC: RTCConfiguration = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...turn] };
+let RTC: RTCConfiguration = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...turn] };
 
 type Signal = { sdp?: RTCSessionDescriptionInit; ice?: RTCIceCandidateInit; meta?: { cam?: string; screen?: string }; request?: "screen"; screenOff?: boolean };
 
@@ -113,8 +114,10 @@ export function useGroupRoom(code: string, name: string, hostToken: string | nul
     }
   }, []);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(async () => {
     setState("connecting");
+    const extra = await getTurnServers();
+    if (extra.length) RTC = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...turn, ...extra] };
     const base = siteConfig.apiBaseUrl.replace(/^http/, "ws");
     const ws = new WebSocket(`${base}/quiz/rooms/${encodeURIComponent(code)}/ws?name=${encodeURIComponent(name)}${hostToken ? `&token=${encodeURIComponent(hostToken)}` : ""}`);
     socket.current = ws;

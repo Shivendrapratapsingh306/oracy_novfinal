@@ -172,3 +172,15 @@ export async function getQuizRoom(code: string) {
   const response = await fetch(`${siteConfig.apiBaseUrl}/quiz/rooms/${encodeURIComponent(code.toUpperCase())}`, { cache: "no-store" });
   return jsonOrThrow<{ code: string; mode: string; count: number; host_name: string; guests: number; full: boolean; started: boolean }>(response, "Opening the quiz room");
 }
+
+/** Short-lived TURN servers (optional); an empty list means direct connections only. */
+export async function getTurnServers(): Promise<RTCIceServer[]> {
+  try {
+    const response = await fetch(`${siteConfig.apiBaseUrl}/quiz/turn`, { cache: "no-store" });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { iceServers?: RTCIceServer[] };
+    return Array.isArray(data.iceServers) ? data.iceServers : [];
+  } catch {
+    return [];
+  }
+}
