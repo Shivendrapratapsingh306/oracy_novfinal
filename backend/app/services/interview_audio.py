@@ -132,7 +132,7 @@ models = AudioModels()
 
 class AudioAnalysis:
     def __init__(self):
-        self.speech_failed = False
+        self.speech_errors = 0
         self.tone_failed = False
         self.confidence = deque(maxlen=4)
         self.fluency = deque(maxlen=4)
@@ -143,6 +143,10 @@ class AudioAnalysis:
         self.last_word_end = 0
         self.previous_words: list[Word] = []
         self.fluency.clear()
+
+    @property
+    def speech_failed(self) -> bool:
+        return self.speech_errors >= 3
 
     def reset_tone(self):
         self.confidence.clear()
@@ -164,8 +168,9 @@ class AudioAnalysis:
             )
         except Exception:
             logger.exception("Interview speech inference failed")
-            self.speech_failed = True
+            self.speech_errors += 1
             return AudioFeatures([])
+        self.speech_errors = 0
         if words:
             self.last_word_end = words[-1].end_ms
         return AudioFeatures(
