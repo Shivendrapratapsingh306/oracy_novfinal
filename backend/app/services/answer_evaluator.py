@@ -1,6 +1,7 @@
 """Instant feedback on one interview answer, using whichever LLM is configured (free Gemini key works)."""
 import json
 import logging
+import re
 from typing import Literal
 
 from openai import OpenAI
@@ -25,6 +26,25 @@ SYSTEM = (
 )
 
 
+_working_model: dict[str, str] = {}
+_BAD = ("embedding", "tts", "image", "audio", "live", "realtime", "robotics", "vision", "thinking", "computer")
+
+
+def _discover(client: OpenAI, tried: list[str]) -> list[str]:
+    """Models this key can really use (Google retires model names often): newest flash models first."""
+    try:
+        names = []
+        for item in client.models.list():
+            name = getattr(item, "id", "").removeprefix("models/")
+            if "gemini" in name and "flash" in name and not any(bad in name for bad in _BAD) and name not in tried:
+                names.append(name)
+    except Exception as exc:
+        logger.warning("Could not list models: %s", exc)
+        return []
+    version = lambda name: [float(x) for x in re.findall(r"\d+(?:\.\d+)?", name)] or [0.0]
+    return sorted(names, key=lambda name: (version(name), "lite" not in name), reverse=True)[:5]
+
+
 class Evaluation(BaseModel):
     score: int = Field(ge=0, le=10)
     verdict: Literal["Strong", "Good", "Needs improvement", "Weak"]
@@ -46,18 +66,30 @@ def evaluate_answer(question: str, answer: str, kind: str, topic: str | None, ro
         f"Target role: {role}\nInterview type: {kind}{f' ({topic})' if topic else ''}\n"
         f"<question>{question}</question>\n<answer>{answer}</answer>"
     )
+    models = ([_working_model[provider]] if provider in _working_model else []) + [m for m in models if _working_model.get(provider) != m]
     last: Exception | None = None
-    for name in models:
+    tried: list[str] = []
+    discovered = False
+    index = 0
+    while index < len(models):
+        name = models[index]
+        index += 1
+        tried.append(name)
         try:
             completion = client.chat.completions.create(
                 model=name, temperature=0.3, response_format={"type": "json_object"},
                 messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
             )
             raw = completion.choices[0].message.content or ""
-            return Evaluation.model_validate(json.loads(_clean_json_text(raw))).model_dump()
+            result = Evaluation.model_validate(json.loads(_clean_json_text(raw))).model_dump()
+            _working_model[provider] = name
+            return result
         except Exception as exc:  # try the next model, or give up below
             logger.warning("Answer evaluation with %s failed: %s", name, exc)
             last = exc
+        if index >= len(models) and provider == "gemini" and not discovered:
+            discovered = True
+            models.extend(_discover(client, tried))
     raise RuntimeError(f"The AI evaluator did not answer: {last}")
 
 

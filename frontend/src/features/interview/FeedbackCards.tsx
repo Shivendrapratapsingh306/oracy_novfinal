@@ -12,7 +12,7 @@ export function FeedbackCards({ items }: { items: FeedbackItem[] }) {
   return (
     <section aria-labelledby="feedback-title" className="mt-6">
       <h2 id="feedback-title" className="font-display text-2xl">Instant feedback</h2>
-      {aiOff && <p className="mt-2 rounded-xl border border-line bg-card p-4 text-sm text-ink/75">AI feedback is switched off on this server, so answers are not scored. Pace, posture and the other signals still work. {items[0].result?.reason}</p>}
+      {aiOff && <p className="mt-2 rounded-xl border border-line bg-card p-4 text-sm text-ink/75">AI feedback is not available right now, so answers are not scored. Pace, posture and the other signals still work. {items[0].result?.reason}</p>}
       <ol className="mt-4 space-y-4">
         {items.filter((item) => item.status !== "off").map(({ id, ask, status, result }) => (
           <li key={id} className="rounded-2xl border border-line bg-card p-5 text-sm">
