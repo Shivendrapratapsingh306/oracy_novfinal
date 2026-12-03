@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "@/styles/globals.css";
 import { SmoothScroll } from "@/components/SmoothScroll";
+import { ParticleLinks } from "@/components/ParticleLinks";
 import { LiveBackground } from "@/components/LiveBackground";
 
 const display = Instrument_Serif({ weight: "400", style: ["normal", "italic"], subsets: ["latin"], variable: "--font-display", display: "swap" });
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <LiveBackground />
+        <ParticleLinks />
         <SmoothScroll />
         {children}
       </body>
