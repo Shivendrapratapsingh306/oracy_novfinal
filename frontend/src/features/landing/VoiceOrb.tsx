@@ -17,7 +17,7 @@ function Studio() {
   return null;
 }
 
-function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number }> }) {
+function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: number; energy: number; cx: number; cy: number }> }) {
   const group = useRef<THREE.Group>(null);
   const drag = useRef({ x: 0, y: 0, active: false });
   const { gl } = useThree();
@@ -45,29 +45,54 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
   const energy = useRef(0);
   const { camera } = useThree();
 
+  const pull = useRef({ dir: new THREE.Vector3(0, 0, 1), strength: 0 });
+  const tmp = useMemo(() => ({ target: new THREE.Vector3(), local: new THREE.Vector3(), inv: new THREE.Quaternion() }), []);
+
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
     const p = pointer.current;
+    const ease = Math.min(1, delta * 4);
     energy.current += (Math.min(1, p.energy) - energy.current) * Math.min(1, delta * 3);
     p.energy *= 0.94;
-    const amp = 0.06 + energy.current * 0.12;
+
+    const scroll = Math.min(window.scrollY / 900, 1.4);
+    if (!drag.current.active) { drag.current.x *= 0.96; drag.current.y *= 0.96; }
+    if (group.current) {
+      group.current.rotation.y += ((p.x * 0.45 + scroll * 1.1 + drag.current.y) - group.current.rotation.y) * ease;
+      group.current.rotation.x += ((-p.y * 0.3 + drag.current.x) - group.current.rotation.x) * ease;
+      group.current.position.y = Math.sin(t * 0.5) * 0.07 - scroll * 0.18;
+    }
+
+    // Where is the cursor relative to the ball? It pulls the nearest side of the surface toward itself, smoothly.
+    const rect = gl.domElement.getBoundingClientRect();
+    const radius = Math.max(1, rect.width * 0.36);
+    const ox = (p.cx - (rect.left + rect.width / 2)) / radius;
+    const oy = -(p.cy - (rect.top + rect.height / 2)) / radius;
+    const dist = Math.hypot(ox, oy);
+    const near = dist > 8 ? 0 : 1 - THREE.MathUtils.smoothstep(dist, 1.0, 2.8);
+    const inside = Math.sqrt(Math.max(0, 1 - Math.min(1, dist * dist)));
+    tmp.target.set(ox, oy, Math.max(inside, 0.3)).normalize();
+    pull.current.dir.lerp(tmp.target, Math.min(1, delta * 5)).normalize();
+    pull.current.strength += (near - pull.current.strength) * Math.min(1, delta * 3.2);
+    // Express the pull direction in the ball's own (rotated) space so it sticks to the right side of the surface.
+    if (group.current) tmp.inv.copy(group.current.quaternion).invert();
+    tmp.local.copy(pull.current.dir).applyQuaternion(tmp.inv);
+    const [ax, ay, az] = [tmp.local.x, tmp.local.y, tmp.local.z];
+    const strength = pull.current.strength;
+
+    const amp = 0.05 + energy.current * 0.1;
     const pos = geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = base[i * 3], y = base[i * 3 + 1], z = base[i * 3 + 2];
       const wave = Math.sin(x * 2.2 + t * 0.7) * 0.5 + Math.sin(y * 3.1 - t * 0.55) * 0.3 + Math.sin(z * 2.7 + t * 0.45) * 0.2;
-      const r = 1 + amp * wave;
+      const away = 1 - (x * ax + y * ay + z * az); // 0 facing the cursor, 2 on the far side
+      const bulge = strength * (0.26 * Math.exp(-away * 5.5) - 0.07 * Math.exp(-Math.pow(away - 0.55, 2) / 0.05));
+      const r = 1 + amp * wave + bulge;
       pos.setXYZ(i, x * r, y * r, z * r);
     }
     pos.needsUpdate = true;
     geometry.computeVertexNormals();
 
-    const scroll = Math.min(window.scrollY / 900, 1.4);
-    if (!drag.current.active) { drag.current.x *= 0.96; drag.current.y *= 0.96; }
-    if (group.current) {
-      group.current.rotation.y += ((p.x * 0.45 + scroll * 1.1 + drag.current.y) - group.current.rotation.y) * Math.min(1, delta * 4);
-      group.current.rotation.x += ((-p.y * 0.3 + drag.current.x) - group.current.rotation.x) * Math.min(1, delta * 4);
-      group.current.position.y = Math.sin(t * 0.5) * 0.07 - scroll * 0.18;
-    }
     camera.position.x = Math.sin(t * 0.12) * 0.18;
     camera.position.z = 4.3 + scroll * 0.7;
     camera.lookAt(0, 0, 0);
@@ -83,7 +108,7 @@ function Orb({ pointer }: { pointer: React.MutableRefObject<{ x: number; y: numb
 }
 
 export default function VoiceOrb({ active, onReady }: { active: boolean; onReady: () => void }) {
-  const pointer = useRef({ x: 0, y: 0, energy: 0 });
+  const pointer = useRef({ x: 0, y: 0, energy: 0, cx: -9999, cy: -9999 });
 
   useEffect(() => {
     let lastX = 0, lastY = 0;
@@ -92,7 +117,7 @@ export default function VoiceOrb({ active, onReady }: { active: boolean; onReady
       const y = (e.clientY / window.innerHeight) * 2 - 1;
       const speed = Math.hypot(x - lastX, y - lastY);
       lastX = x; lastY = y;
-      pointer.current.x = x; pointer.current.y = y;
+      pointer.current.x = x; pointer.current.y = y; pointer.current.cx = e.clientX; pointer.current.cy = e.clientY;
       pointer.current.energy = Math.min(1, pointer.current.energy + speed * 2.5);
     };
     window.addEventListener("pointermove", move, { passive: true });
