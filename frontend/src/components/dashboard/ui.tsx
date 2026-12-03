@@ -3,12 +3,14 @@
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Icon, type IconName } from "@/components/dashboard/Icon";
+import { useTilt } from "@/components/Tilt";
 
 /* ---------- layout ---------- */
 
 export function Card({ children, className = "", labelledBy }: { children: ReactNode; className?: string; labelledBy?: string }) {
+  const tilt = useTilt<HTMLElement>(0.6);
   return (
-    <section aria-labelledby={labelledBy} className={`min-w-0 rounded-2xl border border-line bg-card p-5 shadow-card sm:p-6 ${className}`}>
+    <section aria-labelledby={labelledBy} {...tilt} className={`min-w-0 rounded-2xl border border-line bg-card p-5 shadow-card transition-shadow hover:shadow-lift sm:p-6 ${className}`}>
       {children}
     </section>
   );

@@ -32,14 +32,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) void verifySession();
   }, [userId]);
-  if (!ready) return <div className="min-h-svh bg-paper" aria-busy="true" />;
+  if (!ready) return <div className="min-h-svh" aria-busy="true" />;
   if (!session) return <SignedOut />;
   return <SignedInShell session={session}>{children}</SignedInShell>;
 }
 
 function SignedOut() {
   return (
-    <main id="main" className="flex min-h-svh items-center justify-center bg-paper px-5 py-16">
+    <main id="main" className="flex min-h-svh items-center justify-center px-5 py-16">
       <div className="w-full max-w-md rounded-2xl border border-line bg-card p-8 text-center shadow-card">
         <div className="flex justify-center"><Logo /></div>
         <h1 className="mt-8 font-display text-3xl text-ink">Sign in to open your dashboard</h1>
@@ -109,7 +109,7 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
 
   return (
     <DashboardContext.Provider value={ctx}>
-      <div className="min-h-svh bg-paper text-ink">
+      <div className="min-h-svh text-ink">
         {drawer && <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={() => setDrawer(false)} aria-hidden="true" />}
 
         <aside
