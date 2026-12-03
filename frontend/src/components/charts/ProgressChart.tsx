@@ -23,20 +23,20 @@ export function ProgressChart({ points }: { points: number[] }) {
       <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label={`Progress across ${points.length} sessions, from ${points[0]} to ${points[points.length - 1]}; not based on completed interviews`}>
         <defs>
           <linearGradient id="pc-area" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#285FE8" stopOpacity="0.22" />
-            <stop offset="1" stopColor="#285FE8" stopOpacity="0" />
+            <stop offset="0" stopColor="rgb(var(--c-cobalt))" stopOpacity="0.22" />
+            <stop offset="1" stopColor="rgb(var(--c-cobalt))" stopOpacity="0" />
           </linearGradient>
         </defs>
         {[60, 80, 100].map((g) => {
           const y = h - padY - ((g - min) / (max - min)) * (h - padY * 2);
-          return <line key={g} x1={padX} x2={w - padX} y1={y} y2={y} stroke="#E5EBF4" />;
+          return <line key={g} x1={padX} x2={w - padX} y1={y} y2={y} stroke="rgb(var(--c-line))" />;
         })}
         <path className="chart-area" d={area} fill="url(#pc-area)" />
-        <path className="chart-line" d={line} pathLength={1} fill="none" stroke="#285FE8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        <path className="chart-line" d={line} pathLength={1} fill="none" stroke="rgb(var(--c-cobalt))" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         {coords.map(([x, y], i) => (
           <g key={i}>
-            <circle cx={x} cy={y} r="5" fill="#FFFFFF" stroke="#285FE8" strokeWidth="2.5" />
-            <text x={x} y={h - 6} textAnchor="middle" fontSize="11" fill="#5F6B82" fontFamily="monospace">S{i + 1}</text>
+            <circle cx={x} cy={y} r="5" fill="rgb(var(--c-card))" stroke="rgb(var(--c-cobalt))" strokeWidth="2.5" />
+            <text x={x} y={h - 6} textAnchor="middle" fontSize="11" fill="rgb(var(--c-mute))" fontFamily="monospace">S{i + 1}</text>
           </g>
         ))}
       </svg>

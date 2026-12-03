@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Logo } from "@/components/Logo";
 import { ButtonLink } from "@/components/Button";
 import { navLinks } from "@/lib/site";
@@ -47,6 +48,7 @@ export function Navbar() {
         </ul>
 
         <div className="hidden items-center gap-3 md:flex">
+          <ThemeToggle />
           {session ? (
             <>
               <ButtonLink href="/dashboard" variant="ghost">Dashboard</ButtonLink>
@@ -69,9 +71,11 @@ export function Navbar() {
           )}
         </div>
 
+<div className="relative z-50 flex items-center gap-2 md:hidden">
+          <ThemeToggle />
         <button
           type="button"
-          className="relative z-50 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card md:hidden"
+          className="relative z-50 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -82,6 +86,7 @@ export function Navbar() {
             <span className={`absolute left-0 top-3 h-px w-5 bg-ink transition ${open ? "top-1.5 -rotate-45" : ""}`} />
           </span>
         </button>
+        </div>
       </nav>
 
       <div id="mobile-menu" className={`fixed inset-0 top-0 z-40 flex-col justify-center bg-paper px-8 md:hidden ${open ? "flex" : "hidden"}`}>

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 // Slow, domain-warped colour clouds in very light blues. Kept pale so dark text always stays readable.
 const FRAG = `precision mediump float;
-uniform vec2 r;uniform float t;
+uniform vec2 r;uniform float t;uniform float d;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -19,7 +19,8 @@ void main(){
   vec3 cobalt=vec3(.78,.84,.98);
   vec3 c=mix(base,sky,smoothstep(.25,.7,f));
   c=mix(c,cobalt,smoothstep(.55,.95,f)*.55);
-  gl_FragColor=vec4(c,1.);
+  vec3 dk=mix(vec3(.043,.063,.125),vec3(.09,.15,.34),smoothstep(.3,.95,f)*.8);
+  gl_FragColor=vec4(mix(c,dk,d),1.);
 }`;
 
 /** A slow, live gradient behind the whole site, like a soft looping video. Paused when hidden, static for reduced motion. */
@@ -50,6 +51,7 @@ export function LiveBackground() {
     const loc = gl.getAttribLocation(program, "p");
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const uDark = gl.getUniformLocation(program, "d");
     const uRes = gl.getUniformLocation(program, "r"), uTime = gl.getUniformLocation(program, "t");
 
     const resize = () => {
@@ -65,6 +67,7 @@ export function LiveBackground() {
     const draw = (now: number) => {
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform1f(uTime, now / 1000);
+      gl.uniform1f(uDark, document.documentElement.dataset.theme === "dark" ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     const loop = (now: number) => {
@@ -79,10 +82,13 @@ export function LiveBackground() {
       if (!document.hidden && !reduce) frame = requestAnimationFrame(loop);
     };
     document.addEventListener("visibilitychange", visibility);
+    const redraw = () => { if (reduce) draw(4000); };
+    window.addEventListener("themechange", redraw);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("themechange", redraw);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
   }, []);

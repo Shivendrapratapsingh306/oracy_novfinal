@@ -14,8 +14,8 @@ export function ScoreRing({ value, label = "Readiness", size = 220, valueClass =
       aria-label={`${label} score ${value} out of 100; not based on a completed interview`}
     >
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r="52" fill="none" stroke="#E5EBF4" strokeWidth="8" />
-        <circle className="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="#285FE8" strokeWidth="8" strokeLinecap="round" />
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgb(var(--c-line))" strokeWidth="8" />
+        <circle className="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="rgb(var(--c-cobalt))" strokeWidth="8" strokeLinecap="round" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className={`font-display leading-none ${valueClass}`}>{value}</span>

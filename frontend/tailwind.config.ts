@@ -6,15 +6,15 @@ const config: Config = {
     extend: {
       colors: {
         // Future Minimal palette
-        paper: "#F7F9FC",            // page background
-        ink: { DEFAULT: "#151C2C", soft: "#3B465C" }, // deep slate text
-        line: "#E5EBF4",             // borders and subtle surfaces
-        card: "#FFFFFF",             // cards
-        cobalt: { DEFAULT: "#285FE8", deep: "#1D49B8", tint: "#EAF0FD" }, // electric cobalt
-        mute: { DEFAULT: "#5F6B82", 2: "#8A94A8" },
+        paper: "rgb(var(--c-paper) / <alpha-value>)",            // page background
+        ink: { DEFAULT: "rgb(var(--c-ink) / <alpha-value>)", soft: "rgb(var(--c-ink-soft) / <alpha-value>)" }, // deep slate text
+        line: "rgb(var(--c-line) / <alpha-value>)",             // borders and subtle surfaces
+        card: "rgb(var(--c-card) / <alpha-value>)",             // cards
+        cobalt: { DEFAULT: "rgb(var(--c-cobalt) / <alpha-value>)", deep: "rgb(var(--c-cobalt-deep) / <alpha-value>)", tint: "rgb(var(--c-cobalt-tint) / <alpha-value>)" }, // electric cobalt
+        mute: { DEFAULT: "rgb(var(--c-mute) / <alpha-value>)", 2: "rgb(var(--c-mute-2) / <alpha-value>)" },
         // Dashboard additions
-        surface: "#EEF3FF",          // light blue surfaces
-        sub: "#64748B",              // secondary text
+        surface: "rgb(var(--c-surface) / <alpha-value>)",          // light blue surfaces
+        sub: "rgb(var(--c-sub) / <alpha-value>)",              // secondary text
         ok: "#10B981",               // success
         warn: "#F59E0B",             // warning
         bad: "#DC2626",              // error
