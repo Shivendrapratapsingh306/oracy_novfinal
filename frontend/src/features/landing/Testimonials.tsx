@@ -122,7 +122,7 @@ function Carousel({ items }: { items: Testimonial[] }) {
           className="mt-14 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-cobalt/60 focus-visible:ring-offset-4 focus-visible:ring-offset-paper md:mt-20"
           style={{ touchAction: "pan-y" }}
         >
-          <div className="relative mx-auto grid w-full md:w-[80%] lg:w-[62%]" aria-live={paused ? "polite" : "off"}>
+          <div className="relative mx-auto grid w-full md:w-[86%] lg:w-[74%]" aria-live={paused ? "polite" : "off"}>
             {slides.map((item, index) => {
               let offset = (index - active + total) % total;
               if (offset > total / 2) offset -= total;
@@ -195,27 +195,23 @@ function Carousel({ items }: { items: Testimonial[] }) {
 function TestimonialCard({ item, active }: { item: Testimonial; active: boolean }) {
   return (
     <figure
-      className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border bg-card/80 p-8 backdrop-blur-xl transition-[box-shadow,border-color,transform] duration-500 sm:p-10 md:p-12 ${
+      className={`group relative grid h-full overflow-hidden rounded-3xl border bg-card/80 backdrop-blur-xl transition-[box-shadow,border-color,transform] duration-500 md:grid-cols-[1.35fr_1fr] ${
         active ? "border-cobalt/25 shadow-lift motion-safe:hover:-translate-y-1" : "border-line shadow-card"
       }`}
     >
-      <span aria-hidden="true" className="pointer-events-none absolute -right-2 -top-14 select-none font-display text-[13rem] leading-none text-cobalt/[0.08] transition duration-700 group-hover:-translate-y-1 group-hover:text-cobalt/[0.12]">
-        &rdquo;
-      </span>
-      <span aria-hidden="true" className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-cobalt/40 to-transparent" />
-
-      <blockquote className="relative flex-1">
-        <p className="font-display text-[1.35rem] leading-[1.45] tracking-[-0.01em] text-ink sm:text-[1.55rem] md:text-[1.7rem]">
-          &ldquo;{item.feedback}&rdquo;
-        </p>
-      </blockquote>
-
-      <figcaption className="relative mt-10 flex items-center gap-4 border-t border-line pt-6">
-        <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full ring-2 ring-paper ring-offset-2 ring-offset-cobalt/30 sm:h-16 sm:w-16">
-          <Image src={item.image} alt={`Photo of ${item.name}`} fill sizes="64px" loading="lazy" className="object-cover" />
+      {/* Left: the feedback, then the name */}
+      <div className="relative order-2 flex flex-col p-8 sm:p-10 md:order-1 md:p-12">
+        <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-12 select-none font-display text-[12rem] leading-none text-cobalt/[0.08] transition duration-700 group-hover:-translate-y-1 group-hover:text-cobalt/[0.12]">
+          &ldquo;
         </span>
-        <span className="min-w-0">
-          <span className="block truncate text-base font-semibold text-ink sm:text-lg">{item.name}</span>
+        <span aria-hidden="true" className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-cobalt/40 to-transparent" />
+        <blockquote className="relative flex flex-1 items-center pt-6">
+          <p className="font-display text-[1.3rem] leading-[1.5] tracking-[-0.01em] text-ink sm:text-[1.45rem] lg:text-[1.6rem]">
+            &ldquo;{item.feedback}&rdquo;
+          </p>
+        </blockquote>
+        <figcaption className="relative mt-8 border-t border-line pt-6">
+          <span className="block text-lg font-semibold text-ink sm:text-xl">{item.name}</span>
           {(item.role || item.verified) && (
             <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink/60">
               {item.role && <span>{item.role}</span>}
@@ -227,8 +223,21 @@ function TestimonialCard({ item, active }: { item: Testimonial; active: boolean 
               )}
             </span>
           )}
-        </span>
-      </figcaption>
+        </figcaption>
+      </div>
+
+      {/* Right: a large photo */}
+      <div className="relative order-1 aspect-[4/3] overflow-hidden md:order-2 md:aspect-auto md:min-h-[420px]">
+        <Image
+          src={item.image}
+          alt={`Photo of ${item.name}`}
+          fill
+          sizes="(min-width: 1024px) 30vw, (min-width: 768px) 36vw, 100vw"
+          loading="lazy"
+          className="object-cover object-[50%_20%] transition-transform duration-700 motion-safe:group-hover:scale-[1.03]"
+        />
+        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink/25 via-transparent to-transparent md:bg-gradient-to-r md:from-card/40 md:via-transparent" />
+      </div>
     </figure>
   );
 }
