@@ -14,6 +14,7 @@ import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut, verifySession, type Session } from "@/services/auth";
 import { DashboardContext, useDashboard } from "@/features/dashboard/DashboardContext";
+import { useIsAdmin } from "@/services/admin";
 
 const NAV: { label: string; href: string; icon: IconName; exact?: boolean }[] = [
   { label: "Overview", href: "/dashboard", icon: "home", exact: true },
@@ -78,6 +79,8 @@ function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement
 
 function SignedInShell({ session, children }: { session: Session; children: ReactNode }) {
   const { data, update } = useDashboardData(session.email, session.name);
+  const isAdmin = useIsAdmin();
+  const nav = isAdmin ? [...NAV, { label: "Admin Panel", href: "/dashboard/admin", icon: "building" as IconName }] : NAV;
   const pathname = usePathname();
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
@@ -103,7 +106,7 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
     };
   }, [drawer]);
 
-  const current = NAV.find((n) => (n.exact ? pathname === n.href : pathname.startsWith(n.href) && n.href !== "/interview"));
+  const current = nav.find((n) => (n.exact ? pathname === n.href : pathname.startsWith(n.href) && n.href !== "/interview"));
 
   async function handleSignOut() {
     await signOut();
@@ -129,7 +132,7 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
 
           <nav aria-label="Dashboard" className="flex-1 overflow-y-auto px-3 py-4">
             <ul className="space-y-1">
-              {NAV.map((item) => {
+              {nav.map((item) => {
                 const active = current?.href === item.href;
                 return (
                   <li key={item.href}>

@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.services.resume_parser import extract_resume_text
 from app.nlp.resume_model import ModelNotTrainedError, analyze_resume as analyze_with_nlp
+from app.services.activity import log_event
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -57,6 +58,9 @@ async def analyze_resume(
         )
 
     skills = [skill["name"] for skill in analysis["extracted_skills"]]
+    await log_event("resume_analyzed", meta={
+        "target_role": target_role.strip()[:120], "match_score": analysis["match_score"],
+        "predicted_role": analysis["predicted_role"], "skills": len(skills)})
     return {
         "status": "role_match" if analysis["match_score"] >= 60 else "role_mismatch",
         "analysis_source": "nlp",

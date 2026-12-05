@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     interview_max_minutes: int = 20
     interview_target_minutes: int = 15
 
+    # Comma-separated emails that can open the admin panel (/dashboard/admin), e.g. ADMIN_EMAILS=me@example.com
+    admin_emails: str = ""
+    # Activity log entries are deleted automatically after this many days.
+    activity_log_days: int = 180
+
     # Real-time AI interviewer (OpenAI Realtime API over WebRTC). Empty key = offline interviewer.
     realtime_api_key: str | None = None
     realtime_model: str = "gpt-realtime-2.1"
@@ -52,6 +57,10 @@ class Settings(BaseSettings):
         if origin in self.cors_origins:
             return True
         return bool(self.cors_allowed_origin_regex and re.fullmatch(self.cors_allowed_origin_regex, origin))
+
+    def is_admin_email(self, email: str | None) -> bool:
+        admins = {item.strip().lower() for item in self.admin_emails.split(",") if item.strip()}
+        return bool(email) and email.strip().lower() in admins
 
     @property
     def cors_origins(self) -> list[str]:

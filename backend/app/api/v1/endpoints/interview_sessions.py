@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.security import get_current_user
 from app.services import interview_store
+from app.services.activity import log_event
 from app.services.proctoring import PENALTY, integrity_score
 from app.services.answer_evaluator import LLMConfigurationError, evaluate_answer, evaluation_available
 from app.services.realtime_interviewer import RealtimeUnavailable, create_client_secret
@@ -121,6 +122,7 @@ async def create_session(payload: SessionCreate, user: dict = Depends(get_curren
             "experience": _clean_list(payload.resume.experience, 300),
         }
     session, ticket = await interview_store.create_session(user["_id"], payload.role.strip(), payload.ai_coaching, context)
+    await log_event("interview_started", user["_id"], user.get("email"), {"session_id": session["_id"], "role": session["role"]})
     return SessionCreated(session_id=session["_id"], ws_ticket=ticket,
                           expires_in=int(interview_store.TICKET_TTL.total_seconds()))
 
@@ -165,6 +167,9 @@ async def save_proctoring(session_id: str, payload: ProctoringLog, user: dict = 
     record = {**payload.model_dump(), "events": events,
               "integrity": integrity_score([event["code"] for event in events], payload.terminated)}
     await interview_store.update_session(session_id, user["_id"], {"proctoring": record})
+    await log_event("proctoring_saved", user["_id"], user.get("email"), {
+        "session_id": session_id, "warnings": len(events), "terminated": payload.terminated,
+        "integrity": record["integrity"]["score"]})
 
 
 @router.post("/interviews/{session_id}/realtime-token")

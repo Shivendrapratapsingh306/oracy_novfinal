@@ -16,6 +16,7 @@ from app.services.interview_audio import (
     FILLERS, SAMPLE_RATE, AudioAnalysis, AudioFeatures, Word, count_repetitions, find_crutches, pace_band, voice_features,
 )
 from app.services import interview_store
+from app.services.activity import log_event
 from app.services.interview_report import build_report
 
 router = APIRouter()
@@ -472,6 +473,9 @@ async def live_interview(socket: WebSocket):
             "questions": [question.model_dump() for question in session.questions],
             "evidence": jsonable_encoder(evidence), "report": report,
         })
+        await log_event("interview_completed", record["user_id"], None, {
+            "session_id": record["_id"], "role": record["role"], "duration_ms": session.duration_ms,
+            "overall": (report.get("stats") or {}).get("overall") if isinstance(report, dict) else None})
         await socket.send_json({**report, "session_id": record["_id"]})
         await socket.close(code=1000)
     except WebSocketDisconnect:
@@ -493,3 +497,4 @@ async def live_interview(socket: WebSocket):
             current = await interview_store.get_session(record["_id"], record["user_id"])
             if current and current["status"] == "live":
                 await interview_store.update_session(record["_id"], record["user_id"], {"status": "abandoned"})
+                await log_event("interview_abandoned", record["user_id"], None, {"session_id": record["_id"], "role": record["role"]})

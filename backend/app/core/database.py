@@ -40,6 +40,9 @@ async def ensure_indexes(database):
     await database["interview_sessions"].create_index([("user_id", 1), ("started_at", -1)])
     # One-time WebSocket tickets are removed by MongoDB shortly after they expire.
     await database["interview_tickets"].create_index("expires_at", expireAfterSeconds=0)
+    await database["activity_log"].create_index([("at", -1)])
+    await database["activity_log"].create_index([("user_id", 1), ("at", -1)])
+    await database["activity_log"].create_index("expires_at", expireAfterSeconds=0)
 
 
 async def close_mongo_connection():

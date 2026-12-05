@@ -13,3 +13,6 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      # Emails allowed into the admin panel, comma-separated. Set the value in the Render dashboard.
+      - key: ADMIN_EMAILS
+        sync: false

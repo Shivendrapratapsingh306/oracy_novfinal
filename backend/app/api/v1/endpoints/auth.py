@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.services.activity import log_event
 from app.core.security import (
     MAX_PASSWORD_BYTES,
     create_access_token,
@@ -46,6 +48,7 @@ class UserResponse(BaseModel):
     id: str
     name: str
     email: str
+    is_admin: bool = False
 
 
 class AuthResponse(UserResponse):
@@ -65,7 +68,8 @@ def _users():
 
 
 def _user_response(user: dict) -> UserResponse:
-    return UserResponse(id=str(user["_id"]), name=user.get("name", "User"), email=user["email"])
+    return UserResponse(id=str(user["_id"]), name=user.get("name", "User"), email=user["email"],
+                        is_admin=settings.is_admin_email(user.get("email")))
 
 
 def _auth_response(user: dict) -> AuthResponse:
@@ -93,6 +97,7 @@ async def signup(payload: SignUpRequest):
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="An account with this email already exists.") from exc
+    await log_event("signup", user_doc["_id"], email)
     return _auth_response(user_doc)
 
 
@@ -101,8 +106,10 @@ async def login(payload: SignInRequest):
     user = await _users().find_one({"email": payload.email.lower().strip()})
     # One message for both cases so the API does not reveal which emails are registered.
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
+        await log_event("login_failed", user["_id"] if user else None, payload.email.lower().strip())
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password.")
     await _users().update_one({"_id": user["_id"]}, {"$set": {"last_login_at": datetime.now(timezone.utc)}})
+    await log_event("login", user["_id"], user["email"])
     return _auth_response(user)
 
 

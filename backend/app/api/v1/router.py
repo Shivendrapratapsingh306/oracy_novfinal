@@ -1,11 +1,12 @@
 
 from fastapi import APIRouter
-from app.api.v1.endpoints import health, auth, interview, interview_sessions, resume, quiz_rooms
+from app.api.v1.endpoints import admin, health, auth, interview, interview_sessions, resume, quiz_rooms
 
 api_router = APIRouter()
 api_router.include_router(interview.router, tags=["interviews"])
 api_router.include_router(interview_sessions.router, tags=["interviews"])
 api_router.include_router(quiz_rooms.router, tags=["quiz"])
+api_router.include_router(admin.router, tags=["admin"])
 
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(
