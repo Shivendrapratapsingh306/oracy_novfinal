@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isScrolling } from "@/lib/perf";
 
 interface Dot { x: number; y: number; vx: number; vy: number; r: number; ph: number }
 
@@ -22,8 +23,8 @@ export function ParticleLinks() {
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const cap = w < 768 ? 80 : (navigator.hardwareConcurrency || 8) <= 4 ? 140 : 220; // lighter on phones and weak CPUs
-      const count = Math.min(cap, Math.round((w * h) / 5200));
+      const cap = w < 768 ? 45 : 120; // lighter on phones; links cost grows with the square of the dot count
+      const count = Math.min(cap, Math.round((w * h) / 9000));
       dots = Array.from({ length: count }, () => ({
         x: Math.random() * w, y: Math.random() * h,
         vx: (Math.random() - 0.5) * 22, vy: (Math.random() - 0.5) * 22, r: 1.2 + Math.random() * 1.7, ph: Math.random() * 6.28,
@@ -37,6 +38,9 @@ export function ParticleLinks() {
       ctx.clearRect(0, 0, w, h);
       const dark = document.documentElement.dataset.theme === "dark";
       const rgb = dark ? "213,184,147" : "97,120,145";
+      const dotAlpha = dark ? 0.9 : 0.75;
+      const linkAlpha = dark ? 0.45 : 0.3;
+      ctx.beginPath();
       for (const d of dots) {
         if (!reduce) {
           // px per second, so speed is the same at any frame rate, plus a slow sideways sway for a floating feel
@@ -45,32 +49,50 @@ export function ParticleLinks() {
           if (d.x < -10) d.x = w + 10; else if (d.x > w + 10) d.x = -10;
           if (d.y < -10) d.y = h + 10; else if (d.y > h + 10) d.y = -10;
         }
-        ctx.beginPath();
+        ctx.moveTo(d.x + d.r, d.y);
         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${rgb},${dark ? 0.9 : 0.75})`;
-        ctx.fill();
       }
+      ctx.fillStyle = `rgba(${rgb},${dotAlpha})`;
+      ctx.fill();
+
+      // Links: squared distances (no sqrt for far pairs), grouped into 4 opacity buckets and stroked once per bucket.
+      const BUCKETS = 4;
+      const paths = Array.from({ length: BUCKETS }, () => new Path2D());
+      const LINK2 = LINK * LINK, GRAB2 = GRAB * GRAB;
       for (let i = 0; i < dots.length; i++) {
+        const a = dots[i];
         for (let j = i + 1; j < dots.length; j++) {
-          const dist = Math.hypot(dots[i].x - dots[j].x, dots[i].y - dots[j].y);
-          if (dist < LINK) {
-            ctx.strokeStyle = `rgba(${rgb},${(1 - dist / LINK) * (dark ? 0.45 : 0.3)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(dots[i].x, dots[i].y); ctx.lineTo(dots[j].x, dots[j].y); ctx.stroke();
-          }
-        }
-        const dp = Math.hypot(dots[i].x - pointer.x, dots[i].y - pointer.y);
-        if (dp < GRAB) {
-          ctx.strokeStyle = `rgba(${rgb},${(1 - dp / GRAB) * 0.6})`;
-          ctx.beginPath(); ctx.moveTo(dots[i].x, dots[i].y); ctx.lineTo(pointer.x, pointer.y); ctx.stroke();
+          const b = dots[j];
+          const dx = a.x - b.x;
+          if (dx > LINK || dx < -LINK) continue;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 >= LINK2) continue;
+          const k = Math.min(BUCKETS - 1, Math.floor((Math.sqrt(d2) / LINK) * BUCKETS));
+          paths[k].moveTo(a.x, a.y); paths[k].lineTo(b.x, b.y);
         }
       }
+      ctx.lineWidth = 1;
+      for (let k = 0; k < BUCKETS; k++) {
+        ctx.strokeStyle = `rgba(${rgb},${(1 - (k + 0.5) / BUCKETS) * linkAlpha})`;
+        ctx.stroke(paths[k]);
+      }
+      const grab = new Path2D();
+      for (const d of dots) {
+        const dx = d.x - pointer.x, dy = d.y - pointer.y;
+        if (dx * dx + dy * dy < GRAB2) { grab.moveTo(d.x, d.y); grab.lineTo(pointer.x, pointer.y); }
+      }
+      ctx.strokeStyle = `rgba(${rgb},0.3)`;
+      ctx.stroke(grab);
     };
 
+    let lastFrame = 0;
     const loop = (now: number) => {
       if (!running) return;
-      draw(now);
       frame = requestAnimationFrame(loop);
+      if (now - lastFrame < 33 || isScrolling()) return; // ~30 fps is smooth for slow drift; skip while scrolling
+      lastFrame = now;
+      draw(now);
     };
     const onMove = (e: PointerEvent) => { pointer.x = e.clientX; pointer.y = e.clientY; };
     const onLeave = () => { pointer.x = pointer.y = -9999; };

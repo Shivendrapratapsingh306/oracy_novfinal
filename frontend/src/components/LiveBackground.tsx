@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { isScrolling } from "@/lib/perf";
 
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 // Slow, domain-warped colour clouds in very light blues. Kept pale so dark text always stays readable.
@@ -24,13 +25,13 @@ void main(){
 }`;
 
 /** A slow, live gradient behind the whole site, like a soft looping video. Paused when hidden, static for reduced motion. */
-export function LiveBackground() {
+export function LiveBackground({ still = false }: { still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = still || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
     if (!gl) return;
     const compile = (type: number, source: string) => {
@@ -55,7 +56,7 @@ export function LiveBackground() {
     const uRes = gl.getUniformLocation(program, "r"), uTime = gl.getUniformLocation(program, "t");
 
     const resize = () => {
-      const scale = 0.4; // low resolution is plenty for soft clouds and keeps it cheap
+      const scale = 0.3; // low resolution is plenty for soft clouds and keeps it cheap
       canvas.width = Math.max(2, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(2, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -72,7 +73,7 @@ export function LiveBackground() {
     };
     const loop = (now: number) => {
       frame = requestAnimationFrame(loop);
-      if (now - last < 33) return; // about 30 frames per second
+      if (now - last < 42 || isScrolling()) return; // about 24 frames per second, and none while scrolling
       last = now;
       draw(now);
     };
@@ -91,7 +92,7 @@ export function LiveBackground() {
       window.removeEventListener("themechange", redraw);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, []);
+  }, [still]);
 
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-30 h-full w-full bg-paper" />;
 }

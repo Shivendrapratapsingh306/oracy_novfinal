@@ -195,7 +195,7 @@ function Carousel({ items }: { items: Testimonial[] }) {
 function TestimonialCard({ item, active }: { item: Testimonial; active: boolean }) {
   return (
     <figure
-      className={`group relative grid h-full overflow-hidden rounded-3xl border bg-card/80 backdrop-blur-xl transition-[box-shadow,border-color,transform] duration-500 md:grid-cols-[1.35fr_1fr] ${
+      className={`group relative grid h-full overflow-hidden rounded-3xl border bg-card/95 transition-[box-shadow,border-color,transform] duration-500 md:grid-cols-[1.35fr_1fr] ${
         active ? "border-cobalt/25 shadow-lift motion-safe:hover:-translate-y-1" : "border-line shadow-card"
       }`}
     >

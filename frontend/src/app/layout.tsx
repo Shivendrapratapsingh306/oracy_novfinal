@@ -4,11 +4,10 @@ import { BackgroundFx } from "@/components/BackgroundFx";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 // Fonts load from Google Fonts in the browser (not at build time, so a Google Fonts hiccup cannot break the build).
-// The CSS variables used by Tailwind are set in globals.css. Indian-script fonts only download when that script is shown.
+// The CSS variables used by Tailwind are set in globals.css. Only the three core fonts are in the first-paint stylesheet;
+// an Indian-script font is added by LanguageProvider when that language is chosen (smaller CSS, faster first paint).
 const FONTS_URL = "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;1,400;1,500"
-  + "&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500"
-  + "&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600"
-  + "&family=Noto+Sans+Gurmukhi:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600&family=Noto+Sans+Gujarati:wght@400;500;600&display=swap";
+  + "&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500&display=swap";
 
 export const metadata: Metadata = {
   title: { default: "ORACY — Beyond Answers. Towards Excellence.", template: "%s · ORACY" },

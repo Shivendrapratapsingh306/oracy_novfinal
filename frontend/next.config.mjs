@@ -23,6 +23,12 @@ const nextConfig = {
       },
     ],
   },
+  // Photos in /public change rarely: let browsers and the CDN keep them for a week.
+  async headers() {
+    return [
+      { source: "/:dir(testimonials|landing)/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
+    ];
+  },
   // Keep the older prototype URLs working.
   async redirects() {
     return [

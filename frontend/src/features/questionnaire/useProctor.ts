@@ -77,10 +77,11 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
   const awayLimit = options.awayMs ? Math.max(1, Math.round(options.awayMs / tickMs)) : strict ? 2 : 4;
   const goneLimit = strict ? 6 : 5;
 
-  const warn = useCallback((reason: string, code: ProctorCode = "other") => {
-    if (terminated.current || Date.now() < quietUntil) return;
+  /** Returns true when the warning was given (false while in the cooldown after another warning). */
+  const warn = useCallback((reason: string, code: ProctorCode = "other"): boolean => {
+    if (terminated.current || Date.now() < quietUntil) return false;
     const now = Date.now();
-    if (now - lastWarn.current < cooldown) return;
+    if (now - lastWarn.current < cooldown) return false;
     lastWarn.current = now;
     count.current += optionsRef.current.weights?.[code] ?? 1;
     setStrikes(count.current);
@@ -92,6 +93,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
       terminated.current = true;
       terminate.current();
     }
+    return true;
   }, [cooldown, maxWarnings]);
 
   // Page-level rules: no switching tabs or windows, no leaving fullscreen.
@@ -122,7 +124,9 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     let timer = 0;
     let face: FaceLandmarker | undefined;
     let objects: ObjectDetector | undefined;
-    let goneTicks = 0, awayTicks = 0, phoneHits = 0, crowdHits = 0, round = 0, bookHits = 0, laptopHits = 0, farTicks = 0;
+    let goneTicks = 0, awayTicks = 0, crowdHits = 0, bookHits = 0, laptopHits = 0, farTicks = 0;
+    // Phone evidence that builds up over checks (decays by half each check), so one clear frame or a few weak ones are enough.
+    let phoneEvidence = 0;
     let awaySince = 0;
     const extra = optionsRef.current.extraObjects ?? false;
 
@@ -134,18 +138,34 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
         baseOptions: { modelAssetPath: FACE_MODEL, delegate: "CPU" }, runningMode: "VIDEO", numFaces: 2, outputFaceBlendshapes: true,
       });
       objects = await vision.ObjectDetector.createFromOptions(fileset, {
-        baseOptions: { modelAssetPath: OBJECT_MODEL, delegate: "CPU" }, runningMode: "VIDEO", scoreThreshold: 0.35, maxResults: 6,
-        categoryAllowlist: extra ? ["cell phone", "book", "laptop"] : ["cell phone"],
+        // Low threshold + evidence over time: a phone held in a hand is often scored only 0.25-0.4 per frame.
+        // "remote" is included because the COCO model often labels a phone held up to the camera as a remote.
+        baseOptions: { modelAssetPath: OBJECT_MODEL, delegate: "CPU" }, runningMode: "VIDEO", scoreThreshold: 0.22, maxResults: 8,
+        categoryAllowlist: extra ? ["cell phone", "remote", "book", "laptop"] : ["cell phone", "remote"],
       });
     }
 
     function tick() {
       const video = videoRef.current;
       if (stopped || !video || video.readyState < 2 || !face || !objects) return;
-      round += 1;
       const ts = performance.now();
       try {
-        const result = face.detectForVideo(video, ts);
+        // Objects first, so a phone is reported even when holding it up also hides the face or turns the head.
+        const best: Record<string, number> = {};
+        for (const d of objects.detectForVideo(video, ts).detections) {
+          const top = d.categories?.[0];
+          if (top?.categoryName) best[top.categoryName] = Math.max(best[top.categoryName] ?? 0, top.score);
+        }
+        const phoneNow = Math.max(best["cell phone"] ?? 0, (best.remote ?? 0) * 0.8);
+        phoneEvidence = Math.min(1.5, phoneEvidence * 0.5 + phoneNow);
+        bookHits = (best.book ?? 0) >= 0.35 ? bookHits + 1 : 0;
+        laptopHits = (best.laptop ?? 0) >= 0.35 ? laptopHits + 1 : 0;
+        // Evidence is kept if the warning is blocked by the cooldown, so it fires as soon as the cooldown ends.
+        if (phoneEvidence >= 0.55 && warn("A mobile phone was detected.", "phone")) phoneEvidence = 0;
+        if (bookHits >= 2 && warn("A book or notes were detected.", "book")) bookHits = 0;
+        if (laptopHits >= 2 && warn("Another laptop or screen was detected.", "second_device")) laptopHits = 0;
+
+        const result = face.detectForVideo(video, ts + 1);
         const faces = result.faceLandmarks;
         crowdHits = faces.length > 1 ? crowdHits + 1 : 0;
         if (crowdHits >= 2) { crowdHits = 0; warn("More than one person is visible.", "multiple_faces"); }
@@ -179,15 +199,6 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
         }
         if (farTicks * tickMs >= 5000) { farTicks = 0; warn("Sit closer: your face is too far from the camera.", "face_far"); }
 
-        if (!strict || round % 2 === 0) {
-          const seen = new Set(objects.detectForVideo(video, ts + 1).detections.map((d) => d.categories?.[0]?.categoryName));
-          phoneHits = seen.has("cell phone") ? phoneHits + 1 : 0;
-          bookHits = seen.has("book") ? bookHits + 1 : 0;
-          laptopHits = seen.has("laptop") ? laptopHits + 1 : 0;
-          if (phoneHits >= 2) { phoneHits = 0; warn("A mobile phone was detected.", "phone"); }
-          if (bookHits >= 2) { bookHits = 0; warn("A book or notes were detected.", "book"); }
-          if (laptopHits >= 2) { laptopHits = 0; warn("Another laptop or screen was detected.", "second_device"); }
-        }
       } catch {
         /* a skipped frame is fine */
       }

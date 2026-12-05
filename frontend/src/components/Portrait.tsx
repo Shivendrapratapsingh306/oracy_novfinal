@@ -79,9 +79,11 @@ type PortraitProps = {
   alt?: string;
   landmarks?: boolean;
   className?: string;
+  /** Only for a photo visible on first paint. */
+  priority?: boolean;
 };
 
-export function Portrait({ photo, alt = "", landmarks = false, className = "" }: PortraitProps) {
+export function Portrait({ photo, alt = "", landmarks = false, className = "", priority = false }: PortraitProps) {
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const activePhoto = photo && photo !== failedPhoto ? photo : undefined;
   return (
@@ -91,10 +93,10 @@ export function Portrait({ photo, alt = "", landmarks = false, className = "" }:
           src={activePhoto}
           alt={alt}
           fill
-          sizes="(min-width: 1024px) 60vw, 100vw"
+          sizes="(min-width: 1024px) 45vw, 100vw"
           className="object-cover"
-          unoptimized
-          priority
+          priority={priority}
+          loading={priority ? undefined : "lazy"}
           onError={() => setFailedPhoto(activePhoto)}
         />
       ) : (

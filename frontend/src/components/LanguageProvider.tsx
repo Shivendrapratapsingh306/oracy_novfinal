@@ -15,6 +15,21 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<{ default: Dict }>> = {
   gu: () => import("@/lib/i18n/dict/gu.json"),
 };
 
+/** Google Fonts family for each language's script; loaded only when that language is chosen. */
+const SCRIPT_FONT: Record<Exclude<Lang, "en">, string> = {
+  hi: "Noto+Sans+Devanagari", mr: "Noto+Sans+Devanagari", te: "Noto+Sans+Telugu", kn: "Noto+Sans+Kannada",
+  pa: "Noto+Sans+Gurmukhi", bn: "Noto+Sans+Bengali", gu: "Noto+Sans+Gujarati",
+};
+function loadScriptFont(lang: Exclude<Lang, "en">) {
+  const id = `font-${SCRIPT_FONT[lang]}`;
+  if (document.getElementById(id)) return;
+  const link = document.createElement("link");
+  link.id = id;
+  link.rel = "stylesheet";
+  link.href = `https://fonts.googleapis.com/css2?family=${SCRIPT_FONT[lang]}:wght@400;500;600&display=swap`;
+  document.head.appendChild(link);
+}
+
 interface Ctx { lang: Lang; setLang: (l: Lang) => void; t: (s: string) => string }
 const LanguageContext = createContext<Ctx>({ lang: "en", setLang: () => {}, t: (s) => s });
 export const useLanguage = () => useContext(LanguageContext);
@@ -36,6 +51,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     let cancelled = false;
     if (lang === "en") { setDict(null); return; }
+    loadScriptFont(lang);
     loaders[lang]().then((m) => { if (!cancelled) setDict(m.default); }).catch(() => { if (!cancelled) setDict(null); });
     return () => { cancelled = true; };
   }, [lang]);
