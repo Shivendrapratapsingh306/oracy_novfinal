@@ -9,6 +9,7 @@ import { TextField } from "@/components/forms/Field";
 import { MAX_RESUME_MB, siteConfig } from "@/lib/site";
 import { validateResumeFile } from "@/lib/validation";
 import { analyzeResume, resumeContextFrom, type ResumeAnalysisResult } from "@/services/api";
+import { saveResumeProfile } from "@/lib/skillProfile";
 import { LiveInterviewRoom } from "./LiveInterviewRoom";
 import { useCandidateOnly } from "@/services/admin";
 import { usePageViews } from "@/services/activity";
@@ -67,7 +68,11 @@ export function InterviewSetup() {
 
     setLoading(true);
     try {
-      setResult(await analyzeResume(file, role.trim()));
+      const analysed = await analyzeResume(file, role.trim());
+      setResult(analysed);
+      // Keep the skills in this browser so the quiz and the interview can personalise questions.
+      const context = resumeContextFrom(analysed);
+      if (context) saveResumeProfile({ role: role.trim(), skills: context.skills, missing: context.missing_skills, projects: context.projects });
     } catch (error) {
       setServerError(error instanceof Error ? error.message : "Resume analysis failed. Please try again.");
     } finally {

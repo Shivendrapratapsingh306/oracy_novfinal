@@ -1,6 +1,11 @@
-/** Questionnaire bank: B.Tech CSE core subjects as multiple-choice questions, grouped by subject and topic. */
-export type Subject = "DSA" | "Java" | "OOPs" | "Computer Networks" | "Operating Systems" | "DBMS";
-export interface QuizQuestion { id: number; subject: Subject; topic: string; q: string; options: string[]; answer: number }
+/** Questionnaire bank: B.Tech CSE subjects as multiple-choice questions, grouped by subject, topic and difficulty. */
+import { EXTRA_ROWS } from "./questionBankExtra";
+
+export type Subject =
+  | "DSA" | "Java" | "OOPs" | "Computer Networks" | "Operating Systems" | "DBMS"
+  | "Python" | "Web Development" | "Machine Learning" | "Software Engineering" | "Cloud & DevOps";
+export type Level = "easy" | "medium" | "hard";
+export interface QuizQuestion { id: number; subject: Subject; topic: string; q: string; options: string[]; answer: number; level: Level }
 
 const ROWS: [Subject, string, string, string[], number][] = [
   ["DSA", "Arrays & Strings", "What is the time complexity of accessing an element in an array by index?", ["O(1)", "O(log n)", "O(n)", "O(n log n)"], 0],
@@ -175,9 +180,25 @@ const ROWS: [Subject, string, string, string[], number][] = [
   ["DBMS", "SQL & Design", "A foreign key maintains:", ["Referential integrity", "Sorting", "Compression", "Caching"], 0],
 ];
 
-export const QUESTION_BANK: QuizQuestion[] = ROWS.map(([subject, topic, q, options, answer], id) => ({ id, subject, topic, q, options, answer }));
+const HARD_HINT = /worst|complexity|amortized|not a |which is not|anomaly|bcnf|deadlock|volatile|starvation|diamond|stable|race|consisten|isolation|serializ|byzantine|congestion|sliding window|subnet|liskov|generic|reflection|garbage/i;
 
-export const SUBJECTS: Subject[] = ["DSA", "Java", "OOPs", "Computer Networks", "Operating Systems", "DBMS"];
+/** The original rows have no level, so we estimate one: hard keywords -> hard, very short questions -> easy, rest medium. */
+function estimateLevel(q: string): Level {
+  if (HARD_HINT.test(q)) return "hard";
+  if (q.length <= 45) return "easy";
+  return "medium";
+}
+
+export const QUESTION_BANK: QuizQuestion[] = [
+  ...ROWS.map(([subject, topic, q, options, answer]) => ({ subject, topic, q, options, answer, level: estimateLevel(q) })),
+  ...EXTRA_ROWS.map(([subject, topic, q, options, level]) => ({ subject, topic, q, options, answer: 0, level })),
+].filter((item, index, all) => all.findIndex((other) => other.q === item.q) === index) // drop repeated questions
+  .map((item, id) => ({ id, ...item }));
+
+export const SUBJECTS: Subject[] = [
+  "DSA", "Java", "OOPs", "Computer Networks", "Operating Systems", "DBMS",
+  "Python", "Web Development", "Machine Learning", "Software Engineering", "Cloud & DevOps",
+];
 
 export function topicsOf(subject: Subject): string[] {
   return Array.from(new Set(QUESTION_BANK.filter((item) => item.subject === subject).map((item) => item.topic)));
@@ -192,11 +213,13 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-/** Random quiz across all subjects with options shuffled, so the answer is not always the first one. */
+/** Copy of a question with its options shuffled, so the answer is not always the first one. */
+export function shuffleOptions(item: QuizQuestion): QuizQuestion {
+  const order = shuffle(item.options.map((_, index) => index));
+  return { ...item, options: order.map((index) => item.options[index]), answer: order.indexOf(item.answer) };
+}
+
+/** Random quiz across all subjects with options shuffled. */
 export function generateQuiz(count = 10, subject?: Subject): QuizQuestion[] {
-  const pool = shuffle(QUESTION_BANK.filter((item) => !subject || item.subject === subject)).slice(0, count);
-  return pool.map((item) => {
-    const order = shuffle(item.options.map((_, index) => index));
-    return { ...item, options: order.map((index) => item.options[index]), answer: order.indexOf(item.answer) };
-  });
+  return shuffle(QUESTION_BANK.filter((item) => !subject || item.subject === subject)).slice(0, count).map(shuffleOptions);
 }

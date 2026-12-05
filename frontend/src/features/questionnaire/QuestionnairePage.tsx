@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { Badge, Card, PageHeader, SelectField } from "@/components/dashboard/ui";
 import { QUESTION_BANK, SUBJECTS, generateQuiz, topicsOf, type QuizQuestion, type Subject } from "./questionBank";
 import { QuizRoom } from "./QuizRoom";
+import { AdaptiveQuiz, levelName, relevanceFrom } from "./adaptive";
+import { loadMastery, loadResumeProfile, type MasteryMap, type ResumeProfile } from "@/lib/skillProfile";
 import { createQuizRoom } from "@/services/api";
 import { useSession } from "@/hooks/useSession";
 
@@ -32,29 +34,58 @@ export function QuestionnairePage() {
     }
   }
   const [quiz, setQuiz] = useState<QuizQuestion[] | null>(null);
+  const [engine, setEngine] = useState<AdaptiveQuiz | null>(null);
+  const [kind, setKind] = useState<"adaptive" | "random">("adaptive");
+  const [resume, setResume] = useState<ResumeProfile | null>(null);
+  const [mastery, setMastery] = useState<MasteryMap>({});
+  useEffect(() => { setResume(loadResumeProfile()); setMastery(loadMastery()); }, [quiz]);
+  const relevance = useMemo(() => relevanceFrom(resume), [resume]);
+  const resumeSubjects = SUBJECTS.filter((s) => relevance[s] >= 1);
   const [count, setCount] = useState("10");
   const [pick, setPick] = useState("all");
   const [subject, setSubject] = useState<Subject>(SUBJECTS[0]);
 
   const topics = useMemo(() => topicsOf(subject), [subject]);
 
-  if (quiz) return <QuizRoom quiz={quiz} onExit={() => setQuiz(null)} />;
+  function start() {
+    const only = pick === "all" ? undefined : (pick as Subject);
+    if (kind === "adaptive") {
+      setEngine(new AdaptiveQuiz({ count: Number(count), subject: only, resume, mastery: loadMastery() }));
+      setQuiz([]);
+    } else {
+      setEngine(null);
+      setQuiz(generateQuiz(Number(count), only));
+    }
+  }
+
+  if (quiz) return <QuizRoom quiz={quiz} adaptive={engine ?? undefined} onExit={() => { setQuiz(null); setEngine(null); }} />;
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={<Badge tone="neutral">{QUESTION_BANK.length} questions</Badge>}
         title="Questionnaire"
-        description="B.Tech CSE core questions on DSA, Java, OOPs, Computer Networks, Operating Systems and DBMS. Browse by topic, or generate a proctored random quiz."
+        description={`${SUBJECTS.length} subjects: ${SUBJECTS.join(", ")}. Browse by topic, or take a proctored quiz that adapts to you.`}
       />
 
       <Card className="p-5">
-        <h2 className="font-display text-2xl">Random proctored quiz</h2>
+        <h2 className="font-display text-2xl">Proctored quiz</h2>
         <p className="mt-1 text-sm text-ink/70">Camera on, full screen, no tab switching. Three warnings end the quiz.</p>
+        <div className="mt-3 rounded-xl border border-line p-3 text-sm text-ink/80">
+          {resume
+            ? <>Personalised for your resume ({resume.role}): {resumeSubjects.length ? <strong>{resumeSubjects.join(", ")}</strong> : "no subject keywords found"} will be asked more often.</>
+            : <>Upload your resume in <strong>Interview setup</strong> to personalise the quiz to your skills. Until then it adapts to your answers only.</>}
+          {Object.keys(mastery).length > 0 && (
+            <p className="mt-2 text-xs text-mute">
+              Your saved levels: {Object.entries(mastery).map(([s, m]) => `${s} ${levelName(m.theta)}`).join(" · ")}
+            </p>
+          )}
+        </div>
         <div className="mt-4 flex flex-wrap items-end gap-4">
+          <SelectField label="Quiz type" options={[{ value: "adaptive", label: "Personalised (adaptive)" }, { value: "random", label: "Random" }]} value={kind} onChange={(e) => setKind(e.target.value as "adaptive" | "random")} />
           <SelectField label="Subject" options={subjectOptions} value={pick} onChange={(e) => setPick(e.target.value)} />
           <SelectField label="Length" options={countOptions} value={count} onChange={(e) => setCount(e.target.value)} />
-          <Button onClick={() => setQuiz(generateQuiz(Number(count), pick === "all" ? undefined : (pick as Subject)))}>Generate quiz</Button>
+          <Button onClick={start}>Start quiz</Button>
         </div>
       </Card>
 

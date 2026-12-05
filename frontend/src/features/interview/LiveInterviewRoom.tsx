@@ -16,7 +16,7 @@ import type { SavedAnswer } from "@/services/admin";
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
 import { FeedbackCards, type FeedbackItem } from "./FeedbackCards";
-import { buildAsks, type Ask, type InterviewType } from "./interviewPlan";
+import { InterviewPlanner, buildAsks, type Ask, type InterviewType } from "./interviewPlan";
 import { evaluateWithNlp } from "./nlp/evaluateWithNlp";
 import type { AttireResult, VisionFrame } from "./interviewProtocol";
 import { createHintScheduler, pickHint, type Hint } from "./liveHints";
@@ -210,13 +210,15 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   }, []);
 
   /** Marks the answer with the trained NLP model (runs in the browser, no AI service). */
-  const evaluateNow = useCallback((ask: Ask, answer: string) => {
+  const evaluateNow = useCallback((ask: Ask, answer: string): number | undefined => {
     const id = Date.now() + Math.random();
     try {
       const result = evaluateWithNlp(ask, answer);
       setFeedback((list) => [{ id, ask, status: "done" as const, result }, ...list]);
+      return result.score;
     } catch {
       setFeedback((list) => [{ id, ask, status: "off" as const, result: { available: false, reason: "The answer could not be scored." } }, ...list]);
+      return undefined;
     }
   }, []);
 
@@ -315,7 +317,6 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     setReveal("");
     setTurns([]);
     setCaption("");
-    const askList = asks.current.map((item) => item.q);
     await session.start(role, aiCoaching, resume, (sessionId, microphone) => {
       setMicStream(microphone);
       if (attire && attire.verdict !== "no-person") {
@@ -345,7 +346,19 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           return;
         }
         setMode("offline");
-        offline.begin(type === "technical" ? "technical" : role, askList, {
+        // Personalised plan: intro, resume project and skills, topics weighted by resume and role,
+        // and each next question adapted to the NLP score of the previous answer.
+        const planner = new InterviewPlanner({ type, role, resume });
+        const opening = planner.first();
+        asks.current = [opening];
+        let lastScore: number | undefined;
+        offline.begin(role, [opening.say], {
+          nextQuestion: () => {
+            const next = planner.next(lastScore);
+            lastScore = undefined;
+            if (next) asks.current = [...asks.current, next];
+            return next?.say ?? null;
+          },
           onInterviewerSpeaking,
           onInterviewerText,
           answerWords: () => {
@@ -358,11 +371,12 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             const ask = currentAsk.current;
             const answer = pending.current;
             pending.current = "";
-            if (ask && answer.split(" ").length >= 3) evaluateNow(ask, answer);
+            // Too short to mark counts as a weak answer, so the next question gets easier.
+            lastScore = ask && answer.split(" ").length >= 3 ? evaluateNow(ask, answer) : 0;
           },
           level: () => sessionRef.current.level(),
           onEnd: endInterview,
-        });
+        }, user?.name?.trim().split(/\s+/)[0]);
       })();
     });
   }
@@ -484,7 +498,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-mute">10 shuffled questions, each marked out of 10 by our NLP model. Technical covers OS, networks, databases, DSA and system design.</p>
+                  <p className="mt-2 text-xs text-mute">10 personalised questions like a real interview: an introduction, your resume project and skills, topics picked from your resume and role, and each next question gets harder or easier based on how your last answer scored. Every answer is marked by our NLP model.</p>
                 </fieldset>
                 <label className="my-4 flex items-start gap-3 text-sm text-ink/80">
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />

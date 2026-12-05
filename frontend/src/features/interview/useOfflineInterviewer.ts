@@ -15,6 +15,11 @@ export interface OfflineCallbacks {
   onEnd: () => void;
   /** The candidate finished speaking. `movingOn` is false when a follow-up question is coming for the same question. */
   onAnswerEnd?: (movingOn: boolean) => void;
+  /**
+   * Personalised mode: called after each answer (after onAnswerEnd) to get the next thing to say, already
+   * adapted to that answer and including its own lead-in. Return null to end the interview.
+   */
+  nextQuestion?: () => string | null;
 }
 
 export const THINK_SECONDS = 10;
@@ -129,9 +134,10 @@ export function useOfflineInterviewer() {
     indexRef.current += 1;
     setStep(indexRef.current);
     const ack = ACKS[indexRef.current % ACKS.length];
-    const question = questionsRef.current[indexRef.current];
+    const planned = cb.nextQuestion ? cb.nextQuestion() : undefined;
+    const question = cb.nextQuestion ? planned : questionsRef.current[indexRef.current];
     if (question) {
-      ask(`${ack} ${question}`);
+      ask(cb.nextQuestion ? question : `${ack} ${question}`);
     } else {
       setAwaiting(false);
       cb.onInterviewerText("Thank you, that's the end of our interview. Your report is being prepared.", false);
@@ -139,13 +145,14 @@ export function useOfflineInterviewer() {
     }
   }, [ask, speak]);
 
-  const begin = useCallback((role: string, questions: string[], callbacks: OfflineCallbacks) => {
+  const begin = useCallback((role: string, questions: string[], callbacks: OfflineCallbacks, name?: string) => {
     callbacksRef.current = callbacks;
     questionsRef.current = questions;
     indexRef.current = 0;
     active.current = true;
     setStep(0);
-    ask(`Hi, I'm Maya, and I'll be your interviewer today for the ${role} role. Let's begin. ${questions[0]}`);
+    const hello = name ? `Hi ${name}, nice to meet you.` : "Hi there.";
+    ask(`${hello} I'm Maya, and I'll be your interviewer today for the ${role} role. ${callbacks.nextQuestion ? "" : "Let's begin. "}${questions[0]}`);
   }, [ask]);
 
   return { begin, next, stop, step, awaiting, phase, remaining, voiceOk, skip: () => skipRef.current?.() };

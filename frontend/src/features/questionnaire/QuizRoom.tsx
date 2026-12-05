@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Badge, Card, Notice } from "@/components/dashboard/ui";
 import type { QuizQuestion } from "./questionBank";
+import { recommendation, type AdaptiveQuiz } from "./adaptive";
+import { loadMastery, saveMastery } from "@/lib/skillProfile";
 import { MAX_WARNINGS, useProctor } from "./useProctor";
 import { useVoiceGuard, useVoiceTest } from "./voice";
 import { track } from "@/services/activity";
@@ -14,8 +16,10 @@ const SECONDS_PER_QUESTION = 60;
 /** A proctored quiz: camera on, full screen, no tab switching, three warnings end it. */
 export interface QuizStatus { warnings: number; answered: number; finished: boolean; score: number; terminated: boolean; reason?: string }
 
-export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, startLabel = "Allow camera and start" }: {
+export function QuizRoom({ quiz: fixedQuiz, adaptive, onExit, stream, strict = false, onStatus, startLabel = "Allow camera and start" }: {
   quiz: QuizQuestion[]; onExit: () => void;
+  /** Personalised mode: questions come one by one from the adaptive engine, based on the previous answers. */
+  adaptive?: AdaptiveQuiz;
   /** Camera (and mic) already opened by the group room; the room keeps ownership of it. */
   stream?: MediaStream; strict?: boolean; onStatus?: (status: QuizStatus) => void; startLabel?: string;
 }) {
@@ -26,7 +30,15 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [live, setLive] = useState<MediaStream>();
-  const [left, setLeft] = useState(quiz.length * SECONDS_PER_QUESTION);
+  // Adaptive mode: the list grows as the candidate answers; `reasons` says why each question was picked.
+  const [adaptiveItems, setAdaptiveItems] = useState<{ quiz: QuizQuestion[]; reasons: string[] }>(() => {
+    const first = adaptive?.next();
+    return first ? { quiz: [first.question], reasons: [first.reason] } : { quiz: [], reasons: [] };
+  });
+  const quiz = adaptive ? adaptiveItems.quiz : fixedQuiz;
+  const total = adaptive ? adaptive.total : fixedQuiz.length;
+  const [left, setLeft] = useState(total * SECONDS_PER_QUESTION);
+  const savedRef = useRef(false);
 
   const stopCamera = useCallback(() => {
     if (!stream) streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -35,6 +47,24 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
   }, [stream]);
 
   const finish = useCallback((next: Phase) => { stopCamera(); setPhase(next); }, [stopCamera]);
+
+  /** Adaptive mode: score the current answer, update ability, and fetch the next personalised question. */
+  function nextAdaptive(submit = false) {
+    if (!adaptive) return;
+    const current = quiz[index];
+    adaptive.record(current, answers[index] === current.answer);
+    const pick = submit ? null : adaptive.next();
+    if (!pick) { finish("done"); return; }
+    setAdaptiveItems((value) => ({ quiz: [...value.quiz, pick.question], reasons: [...value.reasons, pick.reason] }));
+    setIndex((value) => value + 1);
+  }
+
+  // Save the learned ability per subject once, so the next quiz starts at the right level.
+  useEffect(() => {
+    if (!adaptive || savedRef.current || (phase !== "done" && phase !== "terminated") || !adaptive.attempts.length) return;
+    savedRef.current = true;
+    saveMastery(adaptive.mastery(loadMastery()));
+  }, [phase, adaptive]);
   const proctor = useProctor(videoRef, phase === "live", () => finish("terminated"), strict);
   const voice = useVoiceTest(stream);
   useVoiceGuard(live, phase === "live", voice.profile, proctor.warn);
@@ -53,7 +83,7 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
   useEffect(() => {
     if (phase !== "done" && phase !== "terminated") return;
     const correct = quiz.filter((q, i) => answers[i] === q.answer).length;
-    track("quiz_completed", { score: correct, total: quiz.length, terminated: phase === "terminated", warnings: proctor.warnings.length });
+    track("quiz_completed", { score: correct, total: quiz.length, adaptive: Boolean(adaptive), terminated: phase === "terminated", warnings: proctor.warnings.length });
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // No copying the question text or opening the context menu during the quiz.
@@ -105,7 +135,10 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
     return (
       <Card className="mx-auto max-w-2xl p-6">
         <h2 className="font-display text-3xl">Proctored quiz</h2>
-        <p className="mt-2 text-sm text-ink/70">{quiz.length} questions, {SECONDS_PER_QUESTION} seconds each. Read the rules before you start.</p>
+        <p className="mt-2 text-sm text-ink/70">{total} questions, {SECONDS_PER_QUESTION} seconds each. Read the rules before you start.</p>
+        {adaptive && (
+          <div className="mt-3"><Notice tone="info">Personalised quiz: each next question depends on your previous answer and on the skills in your resume. Right answer → harder question, wrong answer → easier one. You cannot go back to a previous question.</Notice></div>
+        )}
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-ink/80">
           <li>Your camera stays on and the quiz runs in full screen. Checks happen on your device; nothing is recorded or uploaded.</li>
           <li>Switching tabs, leaving full screen, leaving the window, looking away from the screen, a second person, or no face in view gives a warning.</li>
@@ -138,17 +171,18 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
       <Card className="mx-auto max-w-2xl p-6">
         <h2 className="font-display text-3xl">{phase === "terminated" ? "Quiz terminated" : "Quiz complete"}</h2>
         {phase === "terminated" && <div className="mt-3"><Notice tone="bad">You reached {MAX_WARNINGS} warnings, so the quiz was ended.</Notice></div>}
-        <p className="mt-4 text-lg">Score: <strong>{score} / {quiz.length}</strong> {phase === "terminated" && <span className="text-sm text-ink/60">(answers given before termination)</span>}</p>
+        <p className="mt-4 text-lg">Score: <strong>{score} / {adaptive ? adaptive.total : quiz.length}</strong> {phase === "terminated" && <span className="text-sm text-ink/60">(answers given before termination)</span>}</p>
         {proctor.warnings.length > 0 && (
           <ul className="mt-3 list-disc pl-5 text-sm text-ink/70">{proctor.warnings.map((w) => <li key={w.at}>{w.reason}</li>)}</ul>
         )}
+        {adaptive && adaptive.attempts.length > 0 && <AdaptiveReport engine={adaptive} />}
         <ol className="mt-5 space-y-4">
           {quiz.map((item, i) => (
             <li key={item.id} className="rounded-xl border border-line p-4">
               <p className="font-medium">{i + 1}. {item.q}</p>
-              <p className="mt-2 text-sm"><span className={answers[i] === item.answer ? "text-ok" : "text-bad"}>Your answer: {answers[i] === undefined ? "not answered" : item.options[answers[i]]}</span></p>
+              <p className="mt-2 text-sm"><span className={answers[i] === item.answer ? "text-ok" : "text-bad"}>Your answer: {answers[i] === undefined || answers[i] < 0 ? "not answered" : item.options[answers[i]]}</span></p>
               {answers[i] !== item.answer && <p className="text-sm text-ink/80">Correct: {item.options[item.answer]}</p>}
-              <p className="mt-1 text-xs text-mute">{item.subject} · {item.topic}</p>
+              <p className="mt-1 text-xs text-mute">{item.subject} · {item.topic} · {item.level}</p>
             </li>
           ))}
         </ol>
@@ -160,7 +194,8 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
   return (
     <div className="select-none">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Badge tone="neutral">Question {index + 1} of {quiz.length}</Badge>
+        <Badge tone="neutral">Question {index + 1} of {total}</Badge>
+        {adaptive && <Badge tone="ok">Personalised</Badge>}
         <Badge tone={left < 60 ? "bad" : "neutral"}>{mm}:{ss}</Badge>
         <Badge tone={proctor.warnings.length ? "warn" : "ok"}>Warnings {proctor.warnings.length}/{MAX_WARNINGS}</Badge>
         {!proctor.visionReady && !proctor.visionError && <span className="text-xs text-mute">Loading camera checks…</span>}
@@ -174,7 +209,8 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
       )}
       <div className="grid gap-5 lg:grid-cols-[1fr_260px]">
         <Card className="p-6">
-          <p className="text-xs uppercase tracking-wide text-mute">{question.subject} · {question.topic}</p>
+          <p className="text-xs uppercase tracking-wide text-mute">{question.subject} · {question.topic} · {question.level}</p>
+          {adaptive && adaptiveItems.reasons[index] && <p className="mt-1 text-xs text-cobalt">Why this question: {adaptiveItems.reasons[index]}</p>}
           <h2 className="mt-2 font-display text-2xl leading-snug">{question.q}</h2>
           <div className="mt-5 space-y-3" role="radiogroup" aria-label="Answer options">
             {question.options.map((option, i) => (
@@ -187,12 +223,21 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
               </button>
             ))}
           </div>
+          {adaptive ? (
+            <div className="mt-6 flex gap-3">
+              {index < total - 1
+                ? <Button disabled={answers[index] === undefined} onClick={() => nextAdaptive()}>Next</Button>
+                : <Button disabled={answers[index] === undefined} onClick={() => nextAdaptive(true)}>Submit quiz</Button>}
+              <Button variant="ghost" onClick={() => setAnswers((value) => ({ ...value, [index]: -1 }))}>{answers[index] === -1 ? "Skipped (counts as wrong)" : "Skip"}</Button>
+            </div>
+          ) : (
           <div className="mt-6 flex gap-3">
             <Button variant="outline" disabled={index === 0} onClick={() => setIndex((value) => value - 1)}>Previous</Button>
             {index < quiz.length - 1
               ? <Button onClick={() => setIndex((value) => value + 1)}>Next</Button>
               : <Button onClick={() => finish("done")}>Submit quiz</Button>}
           </div>
+          )}
         </Card>
         <aside className="space-y-3">
           <div className="overflow-hidden rounded-2xl border border-line bg-ink">
@@ -201,6 +246,27 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
           <p className="text-xs text-mute">Camera is checked on your device only. Keep your face in view and your phone away.</p>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** Results of the adaptive quiz: level per subject (from the IRT ability score) and what to study next. */
+function AdaptiveReport({ engine }: { engine: AdaptiveQuiz }) {
+  const report = engine.report();
+  return (
+    <div className="mt-5 rounded-xl border border-line p-4">
+      <p className="font-medium">Your level by subject</p>
+      <ul className="mt-3 space-y-2 text-sm">
+        {report.map((r) => (
+          <li key={r.subject} className="flex flex-wrap items-center gap-2">
+            <span className="w-44 font-medium">{r.subject}</span>
+            <Badge tone={r.level === "Advanced" ? "ok" : r.level === "Beginner" ? "bad" : "warn"}>{r.level}</Badge>
+            <span className="text-ink/70">{r.correct}/{r.asked} correct · ability {r.theta > 0 ? "+" : ""}{r.theta}</span>
+            {r.fromResume && <span className="text-xs text-mute">(on your resume)</span>}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-sm text-ink/80">{recommendation(report)}</p>
     </div>
   );
 }
