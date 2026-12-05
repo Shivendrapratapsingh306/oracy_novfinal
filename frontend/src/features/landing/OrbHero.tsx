@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { lightweightMode, whenIdle } from "@/lib/perf";
 
 const VoiceOrb = dynamic(() => import("./VoiceOrb"), { ssr: false });
 
@@ -136,12 +137,11 @@ export function OrbHero() {
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
 
   useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || !webglOk()) return;
+    // Phones and weak devices keep the static CSS sphere: the 3D bundle is never downloaded there.
+    if (lightweightMode() || !webglOk()) return;
     if (!played.has(pathname)) { played.add(pathname); setIntro(true); setMasked(true); }
-    // Let the headline and buttons paint first; the 3D bundle loads right after.
-    const id = window.setTimeout(() => setEnabled(true), 250);
-    return () => window.clearTimeout(id);
+    // Let the headline and buttons paint first; the 3D bundle loads when the browser is idle.
+    return whenIdle(() => setEnabled(true), 1200);
   }, [pathname]);
 
   useEffect(() => {

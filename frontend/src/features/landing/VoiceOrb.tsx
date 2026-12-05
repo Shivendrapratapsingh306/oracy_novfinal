@@ -183,7 +183,7 @@ export default function VoiceOrb({ active, onReady, intro = false, split = false
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       camera={{ fov: 32, position: [0, 0, 4.3] }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
       onCreated={onReady}

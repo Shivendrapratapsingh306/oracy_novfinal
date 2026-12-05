@@ -1,27 +1,29 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useSpring } from "framer-motion";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-/** Gently pulls its child toward the pointer. Does nothing when the user prefers reduced motion. */
+/**
+ * Gently pulls its child toward the pointer (plain CSS transform, no animation library).
+ * Does nothing on touch screens or when the user prefers reduced motion.
+ */
 export function Magnetic({ children, strength = 0.22 }: { children: ReactNode; strength?: number }) {
-  const reduce = useReducedMotion();
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const sx = useSpring(x, { stiffness: 220, damping: 18, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 220, damping: 18, mass: 0.4 });
-  if (reduce) return <>{children}</>;
+  const ref = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    setOn(window.matchMedia("(pointer: fine)").matches && !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  const move = (x: number, y: number) => { if (ref.current) ref.current.style.transform = `translate3d(${x}px, ${y}px, 0)`; };
   return (
-    <motion.div
-      style={{ x: sx, y: sy, display: "inline-block" }}
-      onPointerMove={(e) => {
+    <div
+      ref={ref}
+      style={{ display: "inline-block", transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)", willChange: on ? "transform" : undefined }}
+      onPointerMove={on ? (e) => {
         const box = e.currentTarget.getBoundingClientRect();
-        x.set((e.clientX - box.left - box.width / 2) * strength);
-        y.set((e.clientY - box.top - box.height / 2) * strength);
-      }}
-      onPointerLeave={() => { x.set(0); y.set(0); }}
+        move((e.clientX - box.left - box.width / 2) * strength, (e.clientY - box.top - box.height / 2) * strength);
+      } : undefined}
+      onPointerLeave={on ? () => move(0, 0) : undefined}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

@@ -31,3 +31,14 @@ export function whenIdle(run: () => void, timeout = 1500): () => void {
   const id = window.setTimeout(run, 300);
   return () => window.clearTimeout(id);
 }
+
+/** Phones and tablets: small screen or touch-first. They get native scrolling, a still background and no 3D. */
+export function phoneLike(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth < 768 || window.matchMedia("(pointer: coarse)").matches;
+}
+
+/** Heavy effects (3D orb, particle network, inertial scroll) only on laptops/desktops with enough power. */
+export function lightweightMode(): boolean {
+  return phoneLike() || lowPowerDevice() || (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}

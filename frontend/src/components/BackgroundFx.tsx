@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { lowPowerDevice, whenIdle } from "@/lib/perf";
+import { lightweightMode, whenIdle } from "@/lib/perf";
 import { siteConfig } from "@/lib/site";
 
 // Decorative layers load after the page is interactive so they never delay first paint.
@@ -19,16 +19,17 @@ export function BackgroundFx() {
   useEffect(() => {
     fetch(`${siteConfig.apiBaseUrl}/health`, { cache: "no-store" }).catch(() => undefined);
   }, []);
-  // Decorations start only after the page is idle; weak devices get a still background and no particle network.
+  // Decorations start only after the page is idle. Phones, weak devices and reduced motion get a still background,
+  // no particle network and native scrolling (fastest and kindest to the battery).
   const [ready, setReady] = useState(false);
   const [lowPower, setLowPower] = useState(false);
-  useEffect(() => { setLowPower(lowPowerDevice()); return whenIdle(() => setReady(true)); }, []);
+  useEffect(() => { setLowPower(lightweightMode()); return whenIdle(() => setReady(true)); }, []);
   if (quiet || !ready) return null;
   return (
     <>
       <LiveBackground still={lowPower} />
       {!lowPower && <ParticleLinks />}
-      <SmoothScroll />
+      {!lowPower && <SmoothScroll />}
     </>
   );
 }
