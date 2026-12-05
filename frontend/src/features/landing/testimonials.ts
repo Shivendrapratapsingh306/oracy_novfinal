@@ -28,9 +28,4 @@ export const TESTIMONIALS: Testimonial[] = [
     name: "Sanvi Jain",
     feedback: "The mock interviews helped me identify gaps in my technical knowledge and improve how I explain my answers. I feel much more confident facing coding interviews now."
   },
-  {
-    image: "/testimonials/shivansh-tiwari.webp",
-    name: "Shivansh Tiwari",
-    feedback: "What I liked most was getting feedback after every practice session. It helped me notice my speaking habits, improve my responses, and track my interview preparation progress."
-  },
 ];
