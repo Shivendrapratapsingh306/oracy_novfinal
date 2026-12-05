@@ -76,7 +76,14 @@ export function ProfilePage() {
     if (!file) return;
     const err = validateResumeFile(file, MAX_RESUME_MB);
     setErrors((x) => ({ ...x, resume: err }));
-    if (!err) { setResume({ name: file.name, size: file.size }); setResumeFile(file); }
+    if (err) return;
+    setResume({ name: file.name, size: file.size });
+    setResumeFile(file);
+    // Keep the file straight away (and its name), so View works even before Save profile is pressed.
+    void saveResumeFile(fileKey, file).then((ok) => {
+      if (!ok) { setErrors((x) => ({ ...x, resume: "Your browser blocked storage, so the file can be viewed only until you leave this page." })); return; }
+      update((d) => ({ ...d, profile: { ...d.profile, resumeName: file.name, resumeSize: file.size } }));
+    });
   }
 
   function onSubmit(e: FormEvent) {
@@ -161,15 +168,16 @@ export function ProfilePage() {
               <div className="min-w-0 flex-1 text-sm">
                 {resume.name ? <><p className="truncate font-medium text-ink">{resume.name}</p><p className="text-sub">{(resume.size / 1024).toFixed(0)} KB · selected</p></> : <p className="text-sub">No resume selected.</p>}
               </div>
-              {resume.name && resumeFile && <Button type="button" className="px-5 py-2.5" onClick={() => openFile(resumeFile)}>View</Button>}
+              {resume.name && resumeFile && <Button type="button" className="px-5 py-2.5" onClick={() => openFile(resumeFile)}>View resume</Button>}
+              {resume.name && !resumeFile && <Button type="button" className="px-5 py-2.5" onClick={() => resumeInput.current?.click()}>Add file to view</Button>}
               <Button type="button" variant="outline" className="px-5 py-2.5" onClick={() => resumeInput.current?.click()}>{resume.name ? "Replace" : "Choose file"}</Button>
               {resume.name && <Button type="button" variant="ghost" className="px-3 py-2.5" onClick={() => { setResume({ name: "", size: 0 }); setResumeFile(null); }}>Remove</Button>}
             </div>
             {errors.resume && <p role="alert" className="mt-2 text-sm text-bad">{errors.resume}</p>}
             <p className="mt-3 text-xs text-sub">
               {resume.name && !resumeFile
-                ? "This resume was added before files were kept. Choose it again with Replace to be able to view it."
-                : "Your resume is kept in this browser only (not uploaded) so you can view it any time. Press Save profile to keep changes."}
+                ? "Only the name of this resume was saved earlier. Press “Add file to view” and pick the same PDF once; after that, “View resume” opens it."
+                : "Your resume is kept in this browser only (not uploaded), so you can open it any time with “View resume”."}
             </p>
           </Card>
 
