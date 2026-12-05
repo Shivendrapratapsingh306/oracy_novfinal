@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 :root {
+  --font-display: "Fraunces"; --font-sans: "Plus Jakarta Sans"; --font-mono: "JetBrains Mono";
+  --font-deva: "Noto Sans Devanagari"; --font-tel: "Noto Sans Telugu"; --font-kan: "Noto Sans Kannada";
+  --font-guru: "Noto Sans Gurmukhi"; --font-beng: "Noto Sans Bengali";
+}
+
+:root {
   /* Navy palette: Tan page, Space Cadet text + buttons, Caput Mortuum accent, Slate Gray glow, Coffee warmth */
   --paper: #eee4d3;
   --ink: #25344f;
