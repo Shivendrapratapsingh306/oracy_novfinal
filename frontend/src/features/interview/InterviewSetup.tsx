@@ -11,7 +11,7 @@ import { validateResumeFile } from "@/lib/validation";
 import { analyzeResume, resumeContextFrom, type ResumeAnalysisResult } from "@/services/api";
 import { LiveInterviewRoom } from "./LiveInterviewRoom";
 
-const roles = ["Data Analyst", "Python Developer", "Software Developer", "Machine Learning Engineer", "Frontend Developer"];
+const roles = ["Data Analyst", "Python Developer", "Software Developer", "Machine Learning Engineer", "Frontend Developer", "Java Developer", "Backend Developer", "Full Stack Developer", "Data Scientist", "DevOps Engineer"];
 
 export function InterviewSetup() {
   const router = useRouter();
@@ -121,14 +121,14 @@ export function InterviewSetup() {
                   {result.comparison.match_score}% match for {result.comparison.target_role}
                 </p>
                 <p className="mt-1 text-xs uppercase tracking-wide text-mute">
-                  Analysis: {result.analysis_source === "llm" ? "AI-powered" : "skills-based"}
+                  Analysis: {result.analysis_source === "nlp" ? "NLP model (Naive Bayes + TF-IDF)" : "skills-based"}
                 </p>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <h3 className="font-medium">
-                    {result.analysis_source === "llm" ? "Requirements met" : "Matched skills"}
+                    {result.analysis_source === "nlp" ? "Requirements met" : "Matched skills"}
                   </h3>
                   <p className="mt-1 text-sm text-ink/70">
                     {result.comparison.matched_skills.join(", ") || "No matched skills"}
@@ -136,7 +136,7 @@ export function InterviewSetup() {
                 </div>
                 <div>
                   <h3 className="font-medium">
-                    {result.analysis_source === "llm" ? "Requirements to build" : "Skills to build"}
+                    {result.analysis_source === "nlp" ? "Requirements to build" : "Skills to build"}
                   </h3>
                   <p className="mt-1 text-sm text-ink/70">
                     {result.comparison.missing_skills.join(", ") || "No missing skills"}
@@ -144,17 +144,17 @@ export function InterviewSetup() {
                 </div>
               </div>
 
-              {result.llm_analysis && (
+              {result.nlp_analysis && (
                 <div className="space-y-4 border-t border-line pt-4">
                   <div>
                     <h3 className="font-medium">Why this match</h3>
-                    <p className="mt-1 text-sm text-ink/70">{result.llm_analysis.fit_rationale}</p>
+                    <p className="mt-1 text-sm text-ink/70">{result.nlp_analysis.fit_rationale}</p>
                   </div>
-                  {result.llm_analysis.extracted_skills.length > 0 && (
+                  {result.nlp_analysis.extracted_skills.length > 0 && (
                     <div>
                       <h3 className="font-medium">Skills found in your resume</h3>
                       <ul className="mt-1 space-y-1 text-sm text-ink/70">
-                        {result.llm_analysis.extracted_skills.map((skill) => (
+                        {result.nlp_analysis.extracted_skills.map((skill) => (
                           <li key={skill.name}>
                             <span className="font-medium">{skill.name}:</span> {skill.evidence}
                           </li>
@@ -162,21 +162,21 @@ export function InterviewSetup() {
                       </ul>
                     </div>
                   )}
-                  {result.llm_analysis.relevant_projects.length > 0 && (
+                  {result.nlp_analysis.relevant_projects.length > 0 && (
                     <div>
                       <h3 className="font-medium">Relevant projects</h3>
                       <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-ink/70">
-                        {result.llm_analysis.relevant_projects.map((project) => (
+                        {result.nlp_analysis.relevant_projects.map((project) => (
                           <li key={project}>{project}</li>
                         ))}
                       </ul>
                     </div>
                   )}
-                  {result.llm_analysis.experience_summary.length > 0 && (
+                  {result.nlp_analysis.experience_summary.length > 0 && (
                     <div>
                       <h3 className="font-medium">Experience highlights</h3>
                       <ul className="mt-1 list-inside list-disc space-y-1 text-sm text-ink/70">
-                        {result.llm_analysis.experience_summary.map((item) => (
+                        {result.nlp_analysis.experience_summary.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>

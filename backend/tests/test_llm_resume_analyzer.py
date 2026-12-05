@@ -1,13 +1,9 @@
-import asyncio
-from io import BytesIO
 from types import SimpleNamespace
 
 import httpx
 from openai import NotFoundError
 import pytest
-from starlette.datastructures import UploadFile
 
-from app.api.v1.endpoints import resume as resume_endpoint
 from app.services import llm_resume_analyzer
 
 
@@ -90,50 +86,6 @@ def test_analyze_resume_requires_api_key(monkeypatch):
 def test_analyze_resume_rejects_empty_resume():
     with pytest.raises(ValueError, match="Resume text is empty"):
         llm_resume_analyzer.analyze_resume_with_llm("", "Python Developer")
-
-
-def test_resume_endpoint_returns_llm_analysis(monkeypatch):
-    analysis = _sample_analysis().model_dump()
-    monkeypatch.setattr(
-        resume_endpoint,
-        "extract_resume_text",
-        lambda content, filename: "Python, FastAPI, Django, SQL, Git, REST API",
-    )
-    monkeypatch.setattr(resume_endpoint, "is_llm_configured", lambda: True)
-    monkeypatch.setattr(
-        resume_endpoint,
-        "analyze_resume_with_llm",
-        lambda resume_text, target_role: analysis,
-    )
-
-    async def fake_run_in_threadpool(func, *args, **kwargs):
-        return func(*args, **kwargs)
-
-    monkeypatch.setattr(resume_endpoint, "run_in_threadpool", fake_run_in_threadpool)
-
-    upload = UploadFile(
-        filename="resume.pdf",
-        file=BytesIO(b"synthetic file data"),
-    )
-
-    async def fake_read(size=-1):
-        return b"synthetic file data"
-
-    upload.read = fake_read
-
-    coro = resume_endpoint.analyze_resume(
-        target_role="Python Developer",
-        file=upload,
-    )
-    try:
-        coro.send(None)
-    except StopIteration as exc:
-        response = exc.value
-
-    assert response["analysis_source"] == "llm"
-    assert response["comparison"]["match_score"] == 100
-    assert response["comparison"]["missing_skills"] == []
-    assert response["suggested_roles"][0]["match_score"] >= 0
 
 
 def test_match_score_is_stable_and_formula_based():

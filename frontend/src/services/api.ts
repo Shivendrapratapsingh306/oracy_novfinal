@@ -11,7 +11,7 @@ export interface RoleQuestion { q: string; topic: string; ideal: string }
 
 export interface ResumeAnalysisResult {
   status: "role_match" | "role_mismatch";
-  analysis_source: "llm" | "rules";
+  analysis_source: "nlp" | "llm" | "rules";
   resume_skills: string[];
   comparison: {
     supported_role: true;
@@ -27,7 +27,8 @@ export interface ResumeAnalysisResult {
     matched_skills: string[];
     rationale?: string;
   }[];
-  llm_analysis?: {
+  /** Output of the backend NLP model (Naive Bayes + TF-IDF), see backend/app/nlp. */
+  nlp_analysis?: {
     extracted_skills: { name: string; evidence: string }[];
     relevant_projects: string[];
     experience_summary: string[];
@@ -37,6 +38,9 @@ export interface ResumeAnalysisResult {
     match_score: number;
     fit_rationale: string;
     interview_questions?: RoleQuestion[];
+    predicted_role?: string;
+    predicted_role_confidence?: number;
+    sections_found?: string[];
   };
 }
 
@@ -101,11 +105,11 @@ async function jsonOrThrow<T>(response: Response, action: string): Promise<T> {
 export function resumeContextFrom(result: ResumeAnalysisResult | null): ResumeContext | undefined {
   if (!result) return undefined;
   return {
-    skills: result.llm_analysis?.extracted_skills.map((skill) => skill.name) ?? result.resume_skills,
+    skills: result.nlp_analysis?.extracted_skills.map((skill) => skill.name) ?? result.resume_skills,
     missing_skills: result.comparison.missing_skills,
-    projects: result.llm_analysis?.relevant_projects ?? [],
-    experience: result.llm_analysis?.experience_summary ?? [],
-    questions: result.llm_analysis?.interview_questions ?? [],
+    projects: result.nlp_analysis?.relevant_projects ?? [],
+    experience: result.nlp_analysis?.experience_summary ?? [],
+    questions: result.nlp_analysis?.interview_questions ?? [],
   };
 }
 
