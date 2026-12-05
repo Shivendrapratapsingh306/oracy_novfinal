@@ -127,3 +127,16 @@ def test_integrity_score_rules():
     assert integrity_score([], False) == {"score": 100, "band": "High", "by_rule": {}}
     assert integrity_score(["looking_away"], False)["score"] == 90
     assert integrity_score(["phone", "multiple_faces", "tab_switch", "devtools"], False)["score"] == 0
+
+
+def test_proctoring_snapshots_are_kept_and_checked(client):
+    headers = make_user(client)
+    created = create(client, headers)
+    url = f"/api/v1/interviews/{created['session_id']}/proctoring"
+    image = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=="
+    log = {"events": [{"at_ms": 1000, "code": "book", "reason": "A book or notes were detected.", "snapshot": image}]}
+    assert client.post(url, json=log, headers=headers).status_code == 204
+    saved = client.get(f"/api/v1/interviews/{created['session_id']}", headers=headers).json()["proctoring"]
+    assert saved["events"][0]["snapshot"] == image and saved["integrity"]["score"] == 75
+    bad = {"events": [{**log["events"][0], "snapshot": "javascript:alert(1)"}]}
+    assert client.post(url, json=bad, headers=headers).status_code == 422

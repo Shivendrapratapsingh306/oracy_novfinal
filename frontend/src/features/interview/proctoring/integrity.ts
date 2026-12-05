@@ -4,6 +4,12 @@ import type { ProctorCode, ProctorWarning } from "@/features/questionnaire/usePr
 export const PENALTY: Record<ProctorCode, number> = {
   phone: 30, multiple_faces: 30, other_voice: 20, tab_switch: 20, camera_off: 20, second_screen: 20, devtools: 20,
   screenshot: 20, window_blur: 15, fullscreen_exit: 15, no_face: 15, looking_away: 10, talking: 10, other: 10,
+  book: 25, second_device: 25, typing: 15, copy_paste: 15, face_far: 10,
+};
+
+/** Strict exam mode: these rules count as two warnings at once. */
+export const SEVERE: Partial<Record<ProctorCode, number>> = {
+  phone: 2, multiple_faces: 2, second_device: 2, second_screen: 2, devtools: 2,
 };
 
 export const RULE_LABEL: Record<ProctorCode, string> = {
@@ -11,7 +17,8 @@ export const RULE_LABEL: Record<ProctorCode, string> = {
   tab_switch: "Switched tab or app", camera_off: "Camera turned off", second_screen: "Second screen connected",
   devtools: "Developer tools shortcut", screenshot: "Screenshot key pressed", window_blur: "Left the interview window",
   fullscreen_exit: "Exited full screen", no_face: "Face not visible", looking_away: "Looked away too long",
-  talking: "Talking heard", other: "Other rule",
+  talking: "Talking heard", other: "Other rule", book: "Book or notes in view", second_device: "Second laptop or screen in view",
+  typing: "Typing during interview", copy_paste: "Copy or paste attempt", face_far: "Face too far from camera",
 };
 
 export interface IntegritySummary { score: number; band: "High" | "Medium" | "Low"; byRule: { code: ProctorCode; label: string; count: number }[] }

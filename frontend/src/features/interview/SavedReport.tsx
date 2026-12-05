@@ -20,7 +20,7 @@ interface SavedInterview {
   report: InterviewReport | null;
   transcript: TranscriptTurn[];
   attire: (Omit<AttireResult, "garments"> & { garment_hex: string[] }) | null;
-  proctoring?: { events: { at_ms: number; code: ProctorCode; reason: string }[]; terminated: boolean } | null;
+  proctoring?: { events: { at_ms: number; code: ProctorCode; reason: string; snapshot?: string | null }[]; terminated: boolean } | null;
   answers?: SavedAnswer[];
 }
 

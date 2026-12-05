@@ -39,6 +39,13 @@ export function useLockdown(active: boolean, warn: (reason: string, code: Procto
       say("The back button is disabled during the interview. Use End interview to leave.");
     };
     const block = (event: Event) => event.preventDefault();
+    // Copy / paste / cut attempts are blocked and count as a warning (searching for answers).
+    const blockAndWarn = (event: Event) => {
+      event.preventDefault();
+      warnRef.current("Copy and paste are not allowed during the interview.", "copy_paste");
+    };
+    // There is nothing to type in the interview, so a burst of typing means another window or a note.
+    let keyTimes: number[] = [];
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       const mod = event.ctrlKey || event.metaKey;
@@ -53,6 +60,14 @@ export function useLockdown(active: boolean, warn: (reason: string, code: Procto
         say("Shortcuts are disabled during the interview.");
       }
       if (key === "f5") { event.preventDefault(); say("Refreshing is disabled during the interview."); }
+      if (!mod && !event.altKey && event.key.length === 1) {
+        const now = Date.now();
+        keyTimes = keyTimes.filter((t) => now - t < 10000).concat(now);
+        if (keyTimes.length >= 8) {
+          keyTimes = [];
+          warnRef.current("Typing was detected during the interview.", "typing");
+        }
+      }
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === "PrintScreen") warnRef.current("Screenshots are not allowed during the interview.", "screenshot");
@@ -69,8 +84,10 @@ export function useLockdown(active: boolean, warn: (reason: string, code: Procto
     window.addEventListener("keyup", onKeyUp, true);
     document.addEventListener("fullscreenchange", onFullscreen);
     screen.addEventListener?.("change", onScreenChange);
-    const blockedEvents = ["contextmenu", "copy", "cut", "paste", "dragstart", "selectstart"] as const;
+    const blockedEvents = ["contextmenu", "dragstart", "selectstart"] as const;
+    const warnedEvents = ["copy", "cut", "paste"] as const;
     for (const name of blockedEvents) document.addEventListener(name, block);
+    for (const name of warnedEvents) document.addEventListener(name, blockAndWarn);
     document.body.classList.add("select-none");
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
@@ -81,6 +98,7 @@ export function useLockdown(active: boolean, warn: (reason: string, code: Procto
       document.removeEventListener("fullscreenchange", onFullscreen);
       screen.removeEventListener?.("change", onScreenChange);
       for (const name of blockedEvents) document.removeEventListener(name, block);
+      for (const name of warnedEvents) document.removeEventListener(name, blockAndWarn);
       document.body.classList.remove("select-none");
     };
   }, [active]);

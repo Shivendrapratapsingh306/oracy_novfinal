@@ -56,7 +56,8 @@ def _avg(values):
 
 SESSION_FIELDS = {"user_id": 1, "role": 1, "status": 1, "started_at": 1, "ended_at": 1, "duration_ms": 1,
                   "interviewer": 1, "report.stats.overall": 1, "report.stats.speech.score": 1,
-                  "report.stats.body.score": 1, "proctoring": 1}
+                  "report.stats.body.score": 1, "proctoring.events.code": 1, "proctoring.terminated": 1,
+                  "proctoring.integrity": 1}
 
 
 def _session_row(doc: dict, users: dict[str, dict]) -> dict:

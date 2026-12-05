@@ -12,6 +12,8 @@ export const MAX_WARNINGS = 3;
 const YAW_LIMIT = 0.3;
 const GAZE_SIDE_LIMIT = 0.45;
 const GAZE_UP_LIMIT = 0.55;
+// Looking down (notes, a phone in the lap). Higher than up: reading the screen under the webcam already looks a bit down.
+const GAZE_DOWN_LIMIT = 0.62;
 
 let quietUntil = 0;
 /** Pause warnings briefly, for example while the browser's screen-share picker is open. */
@@ -20,9 +22,10 @@ export function suspendProctor(ms: number) { quietUntil = Date.now() + ms; }
 /** Machine-readable rule that was broken (saved with interview reports for audit). */
 export type ProctorCode =
   | "tab_switch" | "window_blur" | "fullscreen_exit" | "no_face" | "multiple_faces" | "looking_away" | "phone"
-  | "talking" | "other_voice" | "camera_off" | "second_screen" | "devtools" | "screenshot" | "other";
+  | "talking" | "other_voice" | "camera_off" | "second_screen" | "devtools" | "screenshot"
+  | "book" | "second_device" | "typing" | "copy_paste" | "face_far" | "other";
 
-export interface ProctorWarning { at: number; reason: string; code: ProctorCode }
+export interface ProctorWarning { at: number; reason: string; code: ProctorCode; snapshot?: string | null }
 
 export interface ProctorOptions {
   /** Faster checks and about one second of looking away (group quizzes). */
@@ -33,6 +36,12 @@ export interface ProctorOptions {
   awayMs?: number;
   /** Word used in messages, e.g. "quiz" or "interview". */
   label?: string;
+  /** Rules that count as this many warnings at once (strict exams: a phone counts double). */
+  weights?: Partial<Record<ProctorCode, number>>;
+  /** Also watch for books / notes and a second laptop, and for the face being too far from the camera. */
+  extraObjects?: boolean;
+  /** Takes a small camera picture as evidence when a warning is given. */
+  snapshot?: () => string | null;
 }
 
 type Score = { categoryName: string; score: number };
@@ -49,7 +58,10 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
   const strict = options.strict ?? false;
   const maxWarnings = options.maxWarnings ?? MAX_WARNINGS;
   const label = options.label ?? "quiz";
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   const [warnings, setWarnings] = useState<ProctorWarning[]>([]);
+  const [strikes, setStrikes] = useState(0);
   const [notice, setNotice] = useState("");
   const [visionReady, setVisionReady] = useState(false);
   const [visionError, setVisionError] = useState("");
@@ -70,8 +82,11 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     const now = Date.now();
     if (now - lastWarn.current < cooldown) return;
     lastWarn.current = now;
-    count.current += 1;
-    setWarnings((list) => list.concat({ at: now, reason, code }));
+    count.current += optionsRef.current.weights?.[code] ?? 1;
+    setStrikes(count.current);
+    let snapshot: string | null = null;
+    try { snapshot = optionsRef.current.snapshot?.() ?? null; } catch { snapshot = null; }
+    setWarnings((list) => list.concat({ at: now, reason, code, snapshot }));
     setNotice(reason);
     if (count.current >= maxWarnings) {
       terminated.current = true;
@@ -107,7 +122,9 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     let timer = 0;
     let face: FaceLandmarker | undefined;
     let objects: ObjectDetector | undefined;
-    let goneTicks = 0, awayTicks = 0, phoneHits = 0, crowdHits = 0, round = 0;
+    let goneTicks = 0, awayTicks = 0, phoneHits = 0, crowdHits = 0, round = 0, bookHits = 0, laptopHits = 0, farTicks = 0;
+    let awaySince = 0;
+    const extra = optionsRef.current.extraObjects ?? false;
 
     async function load() {
       const vision = await import("@mediapipe/tasks-vision");
@@ -118,7 +135,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
       });
       objects = await vision.ObjectDetector.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: OBJECT_MODEL, delegate: "CPU" }, runningMode: "VIDEO", scoreThreshold: 0.35, maxResults: 6,
-        categoryAllowlist: ["cell phone"],
+        categoryAllowlist: extra ? ["cell phone", "book", "laptop"] : ["cell phone"],
       });
     }
 
@@ -133,7 +150,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
         crowdHits = faces.length > 1 ? crowdHits + 1 : 0;
         if (crowdHits >= 2) { crowdHits = 0; warn("More than one person is visible.", "multiple_faces"); }
 
-        if (!faces.length) { goneTicks += 1; awayTicks = 0; }
+        if (!faces.length) { goneTicks += 1; awayTicks = 0; awaySince = 0; farTicks = 0; }
         else {
           goneTicks = 0;
           const lm = faces[0];
@@ -144,15 +161,32 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
           const toRight = pick(shapes, "eyeLookInLeft") + pick(shapes, "eyeLookOutRight");
           const side = Math.max(toLeft, toRight) / 2;
           const up = (pick(shapes, "eyeLookUpLeft") + pick(shapes, "eyeLookUpRight")) / 2;
-          const away = yaw > YAW_LIMIT || side > GAZE_SIDE_LIMIT || up > GAZE_UP_LIMIT;
+          const down = (pick(shapes, "eyeLookDownLeft") + pick(shapes, "eyeLookDownRight")) / 2;
+          // Strict mode (interviews) also counts looking down, e.g. reading notes or a phone below the camera.
+          const away = yaw > YAW_LIMIT || side > GAZE_SIDE_LIMIT || up > GAZE_UP_LIMIT || (extra && down > GAZE_DOWN_LIMIT);
           awayTicks = away ? awayTicks + 1 : 0;
+          awaySince = away ? awaySince || Date.now() : 0;
+          // Face width under 12% of the frame for about 5 s: sitting too far away to be checked properly.
+          const faceWidth = Math.abs(lm[454].x - lm[234].x);
+          farTicks = extra && faceWidth < 0.12 ? farTicks + 1 : 0;
         }
         if (goneTicks >= goneLimit) { goneTicks = 0; warn("Your face is not visible to the camera.", "no_face"); }
-        if (awayTicks >= awayLimit) { awayTicks = 0; warn("You looked away from the screen.", "looking_away"); }
+        // Looking away is timed in real seconds (e.g. 5 s continuously in interviews), not in checks.
+        const awayMs = optionsRef.current.awayMs;
+        if (awayMs ? awaySince && Date.now() - awaySince >= awayMs : awayTicks >= awayLimit) {
+          awayTicks = 0; awaySince = 0;
+          warn(awayMs ? `You looked away from the screen for ${Math.round(awayMs / 1000)} seconds.` : "You looked away from the screen.", "looking_away");
+        }
+        if (farTicks * tickMs >= 5000) { farTicks = 0; warn("Sit closer: your face is too far from the camera.", "face_far"); }
 
         if (!strict || round % 2 === 0) {
-          phoneHits = objects.detectForVideo(video, ts + 1).detections.length ? phoneHits + 1 : 0;
+          const seen = new Set(objects.detectForVideo(video, ts + 1).detections.map((d) => d.categories?.[0]?.categoryName));
+          phoneHits = seen.has("cell phone") ? phoneHits + 1 : 0;
+          bookHits = seen.has("book") ? bookHits + 1 : 0;
+          laptopHits = seen.has("laptop") ? laptopHits + 1 : 0;
           if (phoneHits >= 2) { phoneHits = 0; warn("A mobile phone was detected.", "phone"); }
+          if (bookHits >= 2) { bookHits = 0; warn("A book or notes were detected.", "book"); }
+          if (laptopHits >= 2) { laptopHits = 0; warn("Another laptop or screen was detected.", "second_device"); }
         }
       } catch {
         /* a skipped frame is fine */
@@ -174,8 +208,8 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
   /** Clears warnings for a new attempt (the interview room can be reused). */
   const reset = useCallback(() => {
     count.current = 0; lastWarn.current = 0; terminated.current = false;
-    setWarnings([]); setNotice("");
+    setWarnings([]); setStrikes(0); setNotice("");
   }, []);
 
-  return { warn, reset, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, maxWarnings - warnings.length), maxWarnings };
+  return { warn, reset, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, maxWarnings - strikes), maxWarnings, strikes };
 }

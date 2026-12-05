@@ -6,7 +6,7 @@ Same penalty table as frontend/src/features/interview/proctoring/integrity.ts.
 PENALTY = {
     "phone": 30, "multiple_faces": 30, "other_voice": 20, "tab_switch": 20, "camera_off": 20, "second_screen": 20,
     "devtools": 20, "screenshot": 20, "window_blur": 15, "fullscreen_exit": 15, "no_face": 15, "looking_away": 10,
-    "talking": 10, "other": 10,
+    "talking": 10, "other": 10, "book": 25, "second_device": 25, "typing": 15, "copy_paste": 15, "face_far": 10,
 }
 
 

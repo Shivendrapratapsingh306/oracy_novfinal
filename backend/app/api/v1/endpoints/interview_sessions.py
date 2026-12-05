@@ -65,6 +65,8 @@ class ProctorEvent(BaseModel):
     at_ms: int = Field(ge=0, le=4 * 60 * 60 * 1000)
     code: str = Field(max_length=40)
     reason: str = Field(max_length=200)
+    # Small JPEG taken at the warning (evidence for the reviewer); only data URLs of JPEG images are accepted.
+    snapshot: str | None = Field(default=None, max_length=40000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")
 
 
 class ProctoringLog(BaseModel):

@@ -10,10 +10,12 @@ type VoiceTest = ReturnType<typeof useVoiceTest>;
 export const PROCTOR_RULES = [
   "The interview runs in full screen. Leaving full screen, switching tabs or apps, or clicking outside the window is a warning.",
   "You cannot leave the page, go back, refresh or open links until you press End interview.",
-  "Keep your face in view and look at the screen. Looking away for more than 5 seconds is a warning.",
-  "Only you may be in view and heard. Another person, another voice or a mobile phone is a warning.",
-  "Camera and microphone stay on. Copy, paste, right-click, screenshots and developer tools are blocked.",
+  "Keep your face in view, close enough to the camera, and look at the screen. Looking away (sideways, up or down) for 5 seconds in a row is a warning.",
+  "Only you may be in view and heard. Another person, another voice, a mobile phone, a book or notes, or another laptop is a warning.",
+  "Camera and microphone stay on. Typing, copy and paste, screenshots and developer tools are warnings; right-click is blocked.",
   "Only one screen may be connected.",
+  "Serious rules (phone, another person, another laptop or screen, developer tools) count as two warnings.",
+  "A small camera picture is saved with each warning as evidence for the reviewer.",
 ];
 
 /** Pre-interview system check: rules, voice sample, single screen, consent. */
@@ -45,14 +47,14 @@ export function ProctorCheck({ voice, secondScreen, agreed, setAgreed, maxWarnin
       </p>
       <label className="mt-3 flex items-start gap-3 text-ink/80">
         <input type="checkbox" className="mt-1 accent-cobalt" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-        <span><span className="font-medium">3.</span> I agree to these rules. Checks run on this device; only the list of warnings is saved with my report.</span>
+        <span><span className="font-medium">3.</span> I agree to these rules. Checks run on this device; the list of warnings and a small picture for each warning are saved with my report.</span>
       </label>
     </div>
   );
 }
 
 /** Integrity score and the list of rule breaks, shown with the report. */
-export function ProctorSummary({ warnings, terminated }: { warnings: (Pick<ProctorWarning, "code" | "reason"> & { at_ms: number })[]; terminated: boolean }) {
+export function ProctorSummary({ warnings, terminated }: { warnings: (Pick<ProctorWarning, "code" | "reason"> & { at_ms: number; snapshot?: string | null })[]; terminated: boolean }) {
   const summary = integrity(warnings, terminated);
   const tone = summary.band === "High" ? "text-emerald-700" : summary.band === "Medium" ? "text-amber-700" : "text-red-700";
   return (
@@ -67,7 +69,13 @@ export function ProctorSummary({ warnings, terminated }: { warnings: (Pick<Proct
       {terminated && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">The interview was ended automatically because the warning limit was reached.</p>}
       {warnings.length === 0 ? <p className="mt-3 text-sm text-ink/80">No rule was broken.</p> : (
         <ul className="mt-3 space-y-1 text-sm">
-          {warnings.map((w, i) => <li key={i}><span className="mr-2 font-mono text-xs text-mute">{formatInterviewTime(w.at_ms)}</span>{w.reason}</li>)}
+          {warnings.map((w, i) => (
+            <li key={i} className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {w.snapshot && <img src={w.snapshot} alt={`Camera at warning ${i + 1}`} className="h-12 w-16 rounded object-cover" />}
+              <span><span className="mr-2 font-mono text-xs text-mute">{formatInterviewTime(w.at_ms)}</span>{w.reason}</span>
+            </li>
+          ))}
         </ul>
       )}
     </section>

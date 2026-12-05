@@ -59,7 +59,7 @@ export interface AdminUserDetail {
 
 export interface AdminInterviewDetail extends AdminInterview {
   transcript: { speaker: "interviewer" | "candidate"; text: string; at_ms: number }[];
-  proctoring: { events: { at_ms: number; code: string; reason: string }[]; terminated: boolean; integrity?: { score: number; band: string } } | null;
+  proctoring: { events: { at_ms: number; code: string; reason: string; snapshot?: string | null }[]; terminated: boolean; integrity?: { score: number; band: string } } | null;
   answers: SavedAnswer[];
 }
 

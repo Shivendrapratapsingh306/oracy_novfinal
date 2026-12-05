@@ -389,7 +389,11 @@ function InterviewModal({ id, onClose }: { id: string; onClose: () => void }) {
             ))}</ol> : <p className="text-sub">No answer marks saved.</p>}</div>
           <div><h3 className="mb-2 font-medium">Proctoring warnings</h3>
             {data.proctoring?.events.length ? <ul className="space-y-1">{data.proctoring.events.map((e, i) => (
-              <li key={i}><span className="mr-2 font-mono text-xs text-sub">{ts(e.at_ms)}</span><Badge tone="warn">{ruleLabel(e.code)}</Badge> {e.reason}</li>
+              <li key={i} className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {e.snapshot && <a href={e.snapshot} target="_blank" rel="noreferrer"><img src={e.snapshot} alt={`Evidence at ${ts(e.at_ms)}`} className="h-16 w-20 rounded object-cover" /></a>}
+                <span><span className="mr-2 font-mono text-xs text-sub">{ts(e.at_ms)}</span><Badge tone="warn">{ruleLabel(e.code)}</Badge> {e.reason}</span>
+              </li>
             ))}</ul> : <p className="text-sub">{data.proctoring ? "No warnings." : "No proctoring log for this interview."}</p>}</div>
           <div><h3 className="mb-2 font-medium">Conversation</h3>
             {data.transcript.length ? <ol className="max-h-72 space-y-1 overflow-y-auto">{data.transcript.map((t, i) => (

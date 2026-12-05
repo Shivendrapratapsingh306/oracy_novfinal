@@ -7,7 +7,7 @@ import { useSession } from "@/hooks/useSession";
 import { saveAttireCheck, saveInterviewAnswers, saveInterviewTranscript, saveProctoring, type ResumeContext, type TranscriptTurn } from "@/services/api";
 import { useProctor } from "@/features/questionnaire/useProctor";
 import { useVoiceGuard, useVoiceTest } from "@/features/questionnaire/voice";
-import { hasSecondScreen } from "./proctoring/integrity";
+import { hasSecondScreen, SEVERE } from "./proctoring/integrity";
 import { ProctorCheck, ProctorSummary } from "./proctoring/ProctorPanels";
 import { useLockdown } from "./proctoring/useLockdown";
 import { downloadReportPdf } from "./reportPdf";
@@ -123,14 +123,27 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const startedAt = useRef(0);
   const mayaQuietUntil = useRef(0);
   const terminateRef = useRef<() => void>(() => undefined);
-  const proctor = useProctor(camera.videoRef, live, () => terminateRef.current(), { maxWarnings: MAX_WARNINGS, awayMs: 5000, label: "interview" });
+  const snapshotCount = useRef(0);
+  // Small evidence picture (160x120 JPEG, ~5 KB) for the first 10 warnings.
+  const takeSnapshot = useCallback(() => {
+    const video = camera.videoRef.current;
+    if (!video || video.readyState < 2 || snapshotCount.current >= 10) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 160; canvas.height = 120;
+    canvas.getContext("2d")?.drawImage(video, 0, 0, 160, 120);
+    snapshotCount.current += 1;
+    return canvas.toDataURL("image/jpeg", 0.6);
+  }, [camera.videoRef]);
+  const proctor = useProctor(camera.videoRef, live, () => terminateRef.current(), {
+    maxWarnings: MAX_WARNINGS, awayMs: 5000, label: "interview", weights: SEVERE, extraObjects: true, snapshot: takeSnapshot,
+  });
   useVoiceGuard(micStream, live, voice.profile, proctor.warn, {
     otherVoiceOnly: true, otherVoiceRatio: 0.4, label: "interview",
     // Maya's own voice from the speakers must not count as another voice.
     paused: () => speakingRef.current || performance.now() < mayaQuietUntil.current,
   });
   const lockdown = useLockdown(live, proctor.warn);
-  const proctorLog = proctor.warnings.map((w) => ({ at_ms: Math.max(0, w.at - startedAt.current), code: w.code, reason: w.reason }));
+  const proctorLog = proctor.warnings.map((w) => ({ at_ms: Math.max(0, w.at - startedAt.current), code: w.code, reason: w.reason, snapshot: w.snapshot ?? null }));
 
   useEffect(() => {
     if (live) return;
@@ -288,6 +301,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     // Full screen must be asked for inside the click, before anything is awaited.
     void lockdown.enterFullscreen();
     proctor.reset();
+    snapshotCount.current = 0;
     setTerminated(false);
     startedAt.current = Date.now();
     ended.current = false;
@@ -396,14 +410,14 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
         </div>
         <div className="flex items-center gap-3">
           {live && <span className="rounded-full bg-red-600 px-3 py-1 font-mono text-xs text-white">● {timestamp(elapsedMs)}</span>}
-          {live && <span className={`rounded-full px-3 py-1 text-xs font-medium ${proctor.warnings.length ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>Proctored · warnings {proctor.warnings.length}/{MAX_WARNINGS}</span>}
+          {live && <span className={`rounded-full px-3 py-1 text-xs font-medium ${proctor.strikes ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>Proctored · warnings {Math.min(proctor.strikes, MAX_WARNINGS)}/{MAX_WARNINGS}</span>}
           {!live && state !== "finishing" && <Button variant="ghost" onClick={() => { endInterview(); camera.stop(); onExit(); }}>Back to setup</Button>}
         </div>
       </header>
 
       {live && proctor.notice && (
         <div role="alert" className="sticky top-20 z-40 mb-4 flex items-start justify-between gap-3 rounded-xl bg-amber-100 p-4 text-sm text-amber-950 shadow-lift">
-          <span><strong>Warning {proctor.warnings.length}/{MAX_WARNINGS}:</strong> {proctor.notice} {proctor.remaining} left before the interview ends.</span>
+          <span><strong>Warning {Math.min(proctor.strikes, MAX_WARNINGS)}/{MAX_WARNINGS}:</strong> {proctor.notice} {proctor.remaining} left before the interview ends.</span>
           <button type="button" className="text-amber-900 underline" onClick={proctor.clearNotice}>OK</button>
         </div>
       )}
