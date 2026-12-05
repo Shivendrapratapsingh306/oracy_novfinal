@@ -224,3 +224,6 @@ html.lenis, html.lenis body { height: auto; }
 /* Indian scripts join letters into conjuncts, so spacing letters out or forcing capitals would break them. */
 html:not([lang="en"]) body * { letter-spacing: normal !important; text-transform: none !important; }
 html:not([lang="en"]) .font-display { line-height: 1.25; }
+
+/* Hero interview scene: scan line over the small self-view tile */
+@keyframes tile-scan { from { transform: translateY(0); } to { transform: translateY(6rem); } }
