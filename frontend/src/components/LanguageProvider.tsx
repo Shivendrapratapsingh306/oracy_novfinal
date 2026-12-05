@@ -12,6 +12,7 @@ const loaders: Record<Exclude<Lang, "en">, () => Promise<{ default: Dict }>> = {
   mr: () => import("@/lib/i18n/dict/mr.json"),
   pa: () => import("@/lib/i18n/dict/pa.json"),
   bn: () => import("@/lib/i18n/dict/bn.json"),
+  gu: () => import("@/lib/i18n/dict/gu.json"),
 };
 
 interface Ctx { lang: Lang; setLang: (l: Lang) => void; t: (s: string) => string }

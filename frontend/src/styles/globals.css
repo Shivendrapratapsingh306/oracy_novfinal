@@ -5,7 +5,7 @@
 :root {
   --font-display: "Fraunces"; --font-sans: "Plus Jakarta Sans"; --font-mono: "JetBrains Mono";
   --font-deva: "Noto Sans Devanagari"; --font-tel: "Noto Sans Telugu"; --font-kan: "Noto Sans Kannada";
-  --font-guru: "Noto Sans Gurmukhi"; --font-beng: "Noto Sans Bengali";
+  --font-guru: "Noto Sans Gurmukhi"; --font-beng: "Noto Sans Bengali"; --font-guj: "Noto Sans Gujarati";
 }
 
 :root {

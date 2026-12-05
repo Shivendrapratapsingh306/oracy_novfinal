@@ -6,6 +6,7 @@ export const LANGUAGES = [
   { code: "mr", native: "मराठी", short: "मरा" },
   { code: "pa", native: "ਪੰਜਾਬੀ", short: "ਪੰਜਾ" },
   { code: "bn", native: "বাংলা", short: "বাং" },
+  { code: "gu", native: "ગુજરાતી", short: "ગુજ" },
 ] as const;
 
 export type Lang = (typeof LANGUAGES)[number]["code"];

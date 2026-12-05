@@ -23,8 +23,8 @@ const config: Config = {
         bad: "#DC2626",              // error
       },
       fontFamily: {
-        display: ["var(--font-display)", "var(--font-deva)", "var(--font-tel)", "var(--font-kan)", "var(--font-guru)", "var(--font-beng)", "Georgia", "serif"],
-        sans: ["var(--font-sans)", "var(--font-deva)", "var(--font-tel)", "var(--font-kan)", "var(--font-guru)", "var(--font-beng)", "system-ui", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-deva)", "var(--font-tel)", "var(--font-kan)", "var(--font-guru)", "var(--font-beng)", "var(--font-guj)", "Georgia", "serif"],
+        sans: ["var(--font-sans)", "var(--font-deva)", "var(--font-tel)", "var(--font-kan)", "var(--font-guru)", "var(--font-beng)", "var(--font-guj)", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       fontSize: {

@@ -8,7 +8,7 @@ import { LanguageProvider } from "@/components/LanguageProvider";
 const FONTS_URL = "https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;1,400;1,500"
   + "&family=Plus+Jakarta+Sans:wght@300..800&family=JetBrains+Mono:wght@400;500"
   + "&family=Noto+Sans+Devanagari:wght@400;500;600&family=Noto+Sans+Telugu:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;500;600"
-  + "&family=Noto+Sans+Gurmukhi:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600&display=swap";
+  + "&family=Noto+Sans+Gurmukhi:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600&family=Noto+Sans+Gujarati:wght@400;500;600&display=swap";
 
 export const metadata: Metadata = {
   title: { default: "ORACY — Beyond Answers. Towards Excellence.", template: "%s · ORACY" },
