@@ -1,13 +1,14 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 
 from app.core.config import settings
 from app.core.database import get_db
 from app.services.activity import log_event
+from app.services.client_info import ClientInfo, client_context
 from app.core.security import (
     MAX_PASSWORD_BYTES,
     create_access_token,
@@ -23,6 +24,7 @@ class SignUpRequest(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     email: EmailStr
     password: str = Field(min_length=8)
+    client: ClientInfo | None = None
 
     @field_validator("name")
     @classmethod
@@ -42,6 +44,7 @@ class SignUpRequest(BaseModel):
 class SignInRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1)
+    client: ClientInfo | None = None
 
 
 class UserResponse(BaseModel):
@@ -79,7 +82,7 @@ def _auth_response(user: dict) -> AuthResponse:
 
 
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-async def signup(payload: SignUpRequest):
+async def signup(payload: SignUpRequest, request: Request):
     users = _users()
     email = payload.email.lower().strip()
     if await users.find_one({"email": email}):
@@ -92,27 +95,33 @@ async def signup(payload: SignUpRequest):
         "password_hash": hash_password(payload.password),
         "created_at": datetime.now(timezone.utc),
     }
+    context = client_context(request, payload.client)
+    user_doc.update({"signup_context": context, "last_context": context, "last_seen_at": user_doc["created_at"]})
     try:
         await users.insert_one(user_doc)
     except DuplicateKeyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="An account with this email already exists.") from exc
-    await log_event("signup", user_doc["_id"], email)
+    await log_event("signup", user_doc["_id"], email, context=context)
     return _auth_response(user_doc)
 
 
 @router.post("/login", response_model=AuthResponse)
-async def login(payload: SignInRequest):
+async def login(payload: SignInRequest, request: Request):
     user = await _users().find_one({"email": payload.email.lower().strip()})
+    context = client_context(request, payload.client)
     # One message for both cases so the API does not reveal which emails are registered.
     if not user or not verify_password(payload.password, user.get("password_hash", "")):
-        await log_event("login_failed", user["_id"] if user else None, payload.email.lower().strip())
+        await log_event("login_failed", user["_id"] if user else None, payload.email.lower().strip(), context=context)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password.")
-    await _users().update_one({"_id": user["_id"]}, {"$set": {"last_login_at": datetime.now(timezone.utc)}})
-    await log_event("login", user["_id"], user["email"])
+    now = datetime.now(timezone.utc)
+    await _users().update_one({"_id": user["_id"]}, {"$set": {"last_login_at": now, "last_seen_at": now, "last_context": context},
+                                                      "$inc": {"login_count": 1}})
+    await log_event("login", user["_id"], user["email"], context=context)
     return _auth_response(user)
 
 
 @router.get("/me", response_model=UserResponse)
 async def me(user: dict = Depends(get_current_user)):
+    await _users().update_one({"_id": user["_id"]}, {"$set": {"last_seen_at": datetime.now(timezone.utc)}})
     return _user_response(user)

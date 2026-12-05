@@ -6,6 +6,7 @@ import { Badge, Card, Notice } from "@/components/dashboard/ui";
 import type { QuizQuestion } from "./questionBank";
 import { MAX_WARNINGS, useProctor } from "./useProctor";
 import { useVoiceGuard, useVoiceTest } from "./voice";
+import { track } from "@/services/activity";
 
 type Phase = "rules" | "live" | "done" | "terminated";
 const SECONDS_PER_QUESTION = 60;
@@ -47,6 +48,13 @@ export function QuizRoom({ quiz, onExit, stream, strict = false, onStatus, start
     return () => window.clearInterval(timer);
   }, [phase]);
   useEffect(() => { if (phase === "live" && left <= 0) finish("done"); }, [left, phase, finish]);
+
+  // Report the result to the admin activity log once the quiz ends.
+  useEffect(() => {
+    if (phase !== "done" && phase !== "terminated") return;
+    const correct = quiz.filter((q, i) => answers[i] === q.answer).length;
+    track("quiz_completed", { score: correct, total: quiz.length, terminated: phase === "terminated", warnings: proctor.warnings.length });
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // No copying the question text or opening the context menu during the quiz.
   useEffect(() => {

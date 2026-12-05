@@ -77,6 +77,25 @@ class ProctoringLog(BaseModel):
     single_screen: bool = True
 
 
+class AnswerMark(BaseModel):
+    """One answer's NLP marks, saved so the report, the PDF and the admin panel can show them later."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    q: str = Field(max_length=600)
+    kind: Literal["technical", "behavioural"]
+    topic: str = Field(default="", max_length=80)
+    score: int = Field(ge=0, le=10)
+    verdict: str = Field(default="", max_length=40)
+    criteria: dict[str, int] = Field(default_factory=dict, max_length=8)
+    correct: str = Field(default="", max_length=600)
+    missing: str = Field(default="", max_length=600)
+
+
+class AnswerMarks(BaseModel):
+    answers: list[AnswerMark] = Field(max_length=30)
+
+
 class AttireCheck(BaseModel):
     """Colour summary from the on-device camera check (no image)."""
 
@@ -138,7 +157,8 @@ async def get_session(session_id: str, user: dict = Depends(get_current_user)):
     if doc is None:
         raise HTTPException(status_code=404, detail="Interview not found.")
     return {**_summary(doc), "questions": doc.get("questions", []), "transcript": doc.get("transcript", []),
-            "report": doc.get("report"), "attire": doc.get("attire"), "proctoring": doc.get("proctoring")}
+            "report": doc.get("report"), "attire": doc.get("attire"), "proctoring": doc.get("proctoring"),
+            "answers": doc.get("answers", [])}
 
 
 @router.post("/interviews/{session_id}/transcript", status_code=status.HTTP_204_NO_CONTENT)
@@ -156,6 +176,13 @@ async def save_attire(session_id: str, payload: AttireCheck, user: dict = Depend
     await interview_store.update_session(session_id, user["_id"], {"attire": payload.model_dump()})
 
 
+
+
+@router.post("/interviews/{session_id}/answers", status_code=status.HTTP_204_NO_CONTENT)
+async def save_answers(session_id: str, payload: AnswerMarks, user: dict = Depends(get_current_user)):
+    if await interview_store.get_session(session_id, user["_id"]) is None:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    await interview_store.update_session(session_id, user["_id"], {"answers": [a.model_dump() for a in payload.answers]})
 
 
 @router.post("/interviews/{session_id}/proctoring", status_code=status.HTTP_204_NO_CONTENT)

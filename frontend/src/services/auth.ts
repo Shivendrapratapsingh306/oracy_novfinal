@@ -98,7 +98,28 @@ async function getErrorMessage(response: Response, action: string): Promise<stri
   return `${action} failed with status ${response.status}`;
 }
 
-async function postAuth(path: string, body: unknown, action: string): Promise<Session> {
+/** Approximate location (from our own /api/geo route), time zone, language and screen size, for the admin log. */
+async function clientInfo(): Promise<Record<string, string | number | null>> {
+  const base: Record<string, string | number | null> = {
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? null,
+    language: navigator.language?.slice(0, 20) ?? null,
+    screen: `${window.screen.width}x${window.screen.height}`,
+  };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const response = await fetch("/api/geo", { cache: "no-store", signal: controller.signal });
+    clearTimeout(timer);
+    if (!response.ok) return base;
+    const geo = (await response.json()) as Record<string, string | number | null>;
+    return { ...base, ...Object.fromEntries(Object.entries(geo).filter(([, value]) => value != null)) };
+  } catch {
+    return base;
+  }
+}
+
+async function postAuth(path: string, body: object, action: string): Promise<Session> {
+  body = { ...body, client: await clientInfo() };
   let response: Response;
   try {
     response = await fetch(`${siteConfig.apiBaseUrl}${path}`, {
@@ -161,5 +182,12 @@ export async function requestPasswordReset(email: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  if (getSession()) {
+    try {
+      await authFetch("/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "logout" }) });
+    } catch {
+      /* signing out works offline too */
+    }
+  }
   clearSession();
 }

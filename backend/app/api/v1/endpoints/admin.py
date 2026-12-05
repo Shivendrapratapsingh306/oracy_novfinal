@@ -13,6 +13,9 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.services.activity import EVENT_TYPES
+from app.services.client_info import location_text
+
+ONLINE_MINUTES = 5
 
 router = APIRouter()
 
@@ -149,9 +152,15 @@ async def list_users(q: str = Query("", max_length=100), skip: int = Query(0, ge
         mine = per_user.get(u["_id"], [])
         done = [s for s in mine if s.get("status") == "complete"]
         last = max((_aware(s["started_at"]) for s in mine if s.get("started_at")), default=None)
+        context = u.get("last_context") or {}
+        seen = _aware(u.get("last_seen_at"))
         rows.append({
             "id": u["_id"], "name": u.get("name"), "email": u.get("email"), "created_at": u.get("created_at"),
-            "last_login_at": u.get("last_login_at"), "last_interview_at": last, "interviews": len(mine),
+            "last_login_at": u.get("last_login_at"), "last_seen_at": seen, "login_count": u.get("login_count", 0),
+            "online": bool(seen and seen >= datetime.now(timezone.utc) - timedelta(minutes=ONLINE_MINUTES)),
+            "location": location_text(context), "signup_location": location_text(u.get("signup_context")),
+            "device": " · ".join(x for x in (context.get("device"), context.get("os"), context.get("browser")) if x) or None,
+            "ip": context.get("ip"), "last_interview_at": last, "interviews": len(mine),
             "completed": len(done), "avg_overall": _avg(_overall(s) for s in done),
             "avg_integrity": _avg(_integrity(s) for s in mine), "is_admin": settings.is_admin_email(u.get("email")),
         })
@@ -167,10 +176,10 @@ async def user_detail(user_id: str, _: dict = Depends(require_admin)):
     sessions = [s async for s in db["interview_sessions"].find({"user_id": user_id}, SESSION_FIELDS).sort("started_at", -1).limit(100)]
     events = [e async for e in db["activity_log"].find({"user_id": user_id}, {"expires_at": 0}).sort("at", -1).limit(100)]
     owner = {user_id: user}
-    return {"user": {**user, "id": user["_id"], "is_admin": settings.is_admin_email(user.get("email"))},
+    return {"user": {**user, "id": user["_id"], "is_admin": settings.is_admin_email(user.get("email")),
+                     "location": location_text(user.get("last_context")), "signup_location": location_text(user.get("signup_context"))},
             "interviews": [_session_row(s, owner) for s in sessions],
-            "activity": [{"id": e["_id"], "type": e["type"], "email": e.get("email"), "meta": e.get("meta") or {}, "at": e["at"]}
-                         for e in events]}
+            "activity": [_log_row(e, e.get("email")) for e in events]}
 
 
 @router.get("/admin/interviews")
@@ -196,7 +205,8 @@ async def interview_detail(session_id: str, _: dict = Depends(require_admin)):
         raise HTTPException(status_code=404, detail="Interview not found.")
     users = await _user_map([doc.get("user_id")])
     return {**_session_row(doc, users), "questions": doc.get("questions", []), "transcript": doc.get("transcript", []),
-            "proctoring": doc.get("proctoring"), "report": doc.get("report"), "attire": doc.get("attire")}
+            "proctoring": doc.get("proctoring"), "report": doc.get("report"), "attire": doc.get("attire"),
+            "answers": doc.get("answers", [])}
 
 
 @router.get("/admin/logs")
@@ -214,9 +224,49 @@ async def activity_logs(event_type: str = Query("", alias="type", max_length=40)
     cursor = db["activity_log"].find(query, {"expires_at": 0}).sort("at", -1).skip(skip).limit(limit)
     logs = [doc async for doc in cursor]
     users = await _user_map(e.get("user_id") for e in logs if not e.get("email"))
-    rows = []
-    for e in logs:
-        email = e.get("email") or users.get(e.get("user_id"), {}).get("email")
-        rows.append({"id": e["_id"], "type": e["type"], "user_id": e.get("user_id"), "email": email,
-                     "meta": e.get("meta") or {}, "at": e["at"]})
+    rows = [_log_row(e, e.get("email") or users.get(e.get("user_id"), {}).get("email")) for e in logs]
     return {"total": total, "types": list(EVENT_TYPES), "logs": rows}
+
+
+def _log_row(e: dict, email: str | None) -> dict:
+    context = e.get("context") or {}
+    return {"id": e["_id"], "type": e["type"], "user_id": e.get("user_id"), "email": email, "meta": e.get("meta") or {},
+            "at": e["at"], "location": location_text(context), "ip": context.get("ip"), "device": context.get("device"),
+            "os": context.get("os"), "browser": context.get("browser"), "timezone": context.get("timezone")}
+
+
+@router.get("/admin/tracking")
+async def tracking(days: int = Query(7, ge=1, le=90), _: dict = Depends(require_admin)):
+    """Who is online, recent sign-ins and sign-ups with time, place and device, and where users come from."""
+    db = _db()
+    now = datetime.now(timezone.utc)
+    online_since = now - timedelta(minutes=ONLINE_MINUTES)
+    online = [u async for u in db["users"].find({"last_seen_at": {"$gte": online_since}}, {"password_hash": 0}).limit(200)]
+    auth_types = ["login", "signup", "login_failed", "logout"]
+    events = [e async for e in db["activity_log"].find(
+        {"type": {"$in": auth_types}, "at": {"$gte": now - timedelta(days=days)}}, {"expires_at": 0}).sort("at", -1).limit(SCAN_LIMIT)]
+    places, countries, devices, systems, browsers = Counter(), Counter(), Counter(), Counter(), Counter()
+    by_hour = Counter()
+    for e in events:
+        if e["type"] not in ("login", "signup"):
+            continue
+        context = e.get("context") or {}
+        if location_text(context):
+            places[location_text(context)] += 1
+        if context.get("country"):
+            countries[context["country"]] += 1
+        devices[context.get("device") or "Unknown"] += 1
+        systems[context.get("os") or "Unknown"] += 1
+        browsers[context.get("browser") or "Unknown"] += 1
+        by_hour[_aware(e["at"]).hour] += 1
+    top = lambda counter, n=8: [{"label": k, "count": v} for k, v in counter.most_common(n)]
+    return {
+        "days": days,
+        "online_now": [{"id": u["_id"], "name": u.get("name"), "email": u.get("email"), "last_seen_at": u.get("last_seen_at"),
+                        "location": location_text(u.get("last_context")), "device": (u.get("last_context") or {}).get("device")}
+                       for u in online],
+        "counts": {t: sum(1 for e in events if e["type"] == t) for t in auth_types},
+        "recent": [_log_row(e, e.get("email")) for e in events[:100]],
+        "locations": top(places), "countries": top(countries), "devices": top(devices), "systems": top(systems),
+        "browsers": top(browsers), "by_hour_utc": [by_hour.get(h, 0) for h in range(24)],
+    }

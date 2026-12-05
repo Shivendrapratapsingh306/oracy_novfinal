@@ -10,10 +10,14 @@ import { MAX_RESUME_MB, siteConfig } from "@/lib/site";
 import { validateResumeFile } from "@/lib/validation";
 import { analyzeResume, resumeContextFrom, type ResumeAnalysisResult } from "@/services/api";
 import { LiveInterviewRoom } from "./LiveInterviewRoom";
+import { useCandidateOnly } from "@/services/admin";
+import { usePageViews } from "@/services/activity";
 
 const roles = ["Data Analyst", "Python Developer", "Software Developer", "Machine Learning Engineer", "Frontend Developer", "Java Developer", "Backend Developer", "Full Stack Developer", "Data Scientist", "DevOps Engineer"];
 
 export function InterviewSetup() {
+  useCandidateOnly();
+  usePageViews();
   const router = useRouter();
   const searchParams = useSearchParams();
   const modeParam = searchParams.get("mode");

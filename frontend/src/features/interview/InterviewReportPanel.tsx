@@ -112,7 +112,7 @@ function Voice({ voice }: { voice: VoiceStats }) {
   );
 }
 
-export function InterviewReportPanel({ report, attire, onPracticeAgain }: { report: InterviewReport; attire?: AttireResult; onPracticeAgain?: () => void }) {
+export function InterviewReportPanel({ report, attire, onPracticeAgain, onDownloadPdf }: { report: InterviewReport; attire?: AttireResult; onPracticeAgain?: () => void; onDownloadPdf?: () => void }) {
   const stats = report.stats;
   return (
     <section className="rounded-2xl border border-line bg-card p-5 sm:p-7" aria-labelledby="report-title">
@@ -121,7 +121,10 @@ export function InterviewReportPanel({ report, attire, onPracticeAgain }: { repo
           <p className="mb-2 text-sm font-medium text-cobalt">{report.source === "llm" ? "AI coaching" : "Session measurements"}</p>
           <h2 id="report-title" className="font-display text-4xl">Coaching report</h2>
         </div>
-        {stats && <p className="text-sm text-mute">{formatInterviewTime(stats.duration_ms)} session{stats.answers.length > 0 && ` · ${stats.answered} of ${stats.answers.length} asked questions answered`}</p>}
+        <div className="flex flex-col items-end gap-2">
+          {onDownloadPdf && <Button onClick={onDownloadPdf}>Download PDF</Button>}
+          {stats && <p className="text-sm text-mute">{formatInterviewTime(stats.duration_ms)} session{stats.answers.length > 0 && ` · ${stats.answered} of ${stats.answers.length} asked questions answered`}</p>}
+        </div>
       </div>
       {report.notice && <p role="status" className="mt-3 text-sm text-mute">{report.notice}</p>}
       <p className="mt-3 max-w-3xl text-ink/80">{report.summary}</p>

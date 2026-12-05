@@ -9,6 +9,9 @@ import { formatInterviewTime, InterviewReportPanel } from "./InterviewReportPane
 import type { AttireResult, InterviewReport } from "./interviewProtocol";
 import type { ProctorCode } from "@/features/questionnaire/useProctor";
 import { ProctorSummary } from "./proctoring/ProctorPanels";
+import { downloadReportPdf } from "./reportPdf";
+import { track } from "@/services/activity";
+import type { SavedAnswer } from "@/services/admin";
 
 interface SavedInterview {
   id: string;
@@ -18,6 +21,7 @@ interface SavedInterview {
   transcript: TranscriptTurn[];
   attire: (Omit<AttireResult, "garments"> & { garment_hex: string[] }) | null;
   proctoring?: { events: { at_ms: number; code: ProctorCode; reason: string }[]; terminated: boolean } | null;
+  answers?: SavedAnswer[];
 }
 
 export function SavedReport() {
@@ -43,7 +47,12 @@ export function SavedReport() {
         <h1 className="mb-1 font-display text-5xl">{data.role}</h1>
         <p className="mb-6 text-sm text-mute">{new Date(data.started_at).toLocaleString()}</p>
         {data.proctoring && <ProctorSummary warnings={data.proctoring.events} terminated={data.proctoring.terminated} />}
-        {data.report ? <InterviewReportPanel report={data.report} attire={data.attire ? { ...data.attire, garments: data.attire.garment_hex } : undefined} /> :
+        {data.report ? <InterviewReportPanel report={data.report} attire={data.attire ? { ...data.attire, garments: data.attire.garment_hex } : undefined}
+          onDownloadPdf={() => {
+            downloadReportPdf({ candidate: { name: user.name, email: user.email }, role: data.role, date: new Date(data.started_at),
+              report: data.report, answers: data.answers ?? [], proctoring: data.proctoring ?? null });
+            track("report_downloaded", { role: data.role });
+          }} /> :
           <p className="text-mute">This interview ended before a report was made.</p>}
         {data.transcript.length > 0 && <section className="mt-6 rounded-2xl border border-line bg-card p-5">
           <h2 className="mb-3 font-display text-2xl">Conversation</h2>

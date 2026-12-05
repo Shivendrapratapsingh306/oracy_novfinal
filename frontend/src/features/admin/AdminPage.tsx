@@ -8,13 +8,14 @@ import { RULE_LABEL } from "@/features/interview/proctoring/integrity";
 import type { ProctorCode } from "@/features/questionnaire/useProctor";
 import {
   adminApi, downloadCsv, useIsAdmin,
-  type AdminInterview, type AdminInterviewDetail, type AdminLog, type AdminOverview, type AdminUser, type AdminUserDetail,
+  type AdminInterview, type AdminInterviewDetail, type AdminLog, type AdminOverview, type AdminTracking, type AdminUser, type AdminUserDetail,
 } from "@/services/admin";
 
-type Tab = "overview" | "users" | "interviews" | "logs";
+type Tab = "tracking" | "overview" | "users" | "interviews" | "logs";
 
 const EVENT_LABEL: Record<string, string> = {
-  signup: "Signed up", login: "Signed in", login_failed: "Failed sign-in", interview_started: "Interview started",
+  signup: "Signed up", login: "Signed in", login_failed: "Failed sign-in", logout: "Signed out", page_view: "Opened page",
+  quiz_completed: "Quiz finished", report_downloaded: "Downloaded PDF report", interview_started: "Interview started",
   interview_completed: "Interview completed", interview_abandoned: "Interview abandoned", proctoring_saved: "Proctoring log saved",
   resume_analyzed: "Resume analysed",
 };
@@ -45,6 +46,8 @@ function metaText(log: AdminLog): string {
   if (m.warnings != null) parts.push(`${m.warnings} warnings`);
   if (m.integrity != null) parts.push(`integrity ${m.integrity}`);
   if (m.terminated) parts.push("terminated");
+  if (m.path) parts.push(String(m.path));
+  if (m.total != null && m.score != null) parts.push(`${m.score}/${m.total} correct`);
   return parts.join(" · ");
 }
 
@@ -111,6 +114,78 @@ function Table({ head, children }: { head: string[]; children: ReactNode }) {
 
 /* ---------- tabs ---------- */
 
+function Device({ log }: { log: Pick<AdminLog, "device" | "os" | "browser"> }) {
+  const parts = [log.device, log.os, log.browser].filter(Boolean);
+  return <>{parts.length ? parts.join(" · ") : "—"}</>;
+}
+
+function TrackingTab({ openUser }: { openUser: (id: string) => void }) {
+  const [days, setDays] = useState(7);
+  const [data, setData] = useState<AdminTracking>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const load = () => adminApi.tracking(days).then(setData).catch((e: Error) => setError(e.message));
+    setData(undefined);
+    void load();
+    const timer = window.setInterval(load, 30000); // refresh "online now" every 30 s
+    return () => window.clearInterval(timer);
+  }, [days]);
+  if (error) return <Notice tone="bad">{error}</Notice>;
+  if (!data) return <p className="text-sm text-sub">Loading…</p>;
+  const hours = data.by_hour_utc.map((_, h) => `${String(h).padStart(2, "0")}:00 UTC`);
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-end">
+        <div className="w-44"><SelectField label="Period" hideLabel value={String(days)} onChange={(e) => setDays(Number(e.target.value))}
+          options={[1, 7, 30, 90].map((d) => ({ value: String(d), label: d === 1 ? "Last 24 hours" : `Last ${d} days` }))} /></div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Stat label="Online now" value={data.online_now.length} hint="active in the last 5 min" />
+        <Stat label="Sign-ins" value={data.counts.login} />
+        <Stat label="Sign-ups" value={data.counts.signup} />
+        <Stat label="Failed sign-ins" value={data.counts.login_failed} hint="wrong password or unknown email" />
+        <Stat label="Sign-outs" value={data.counts.logout} />
+      </div>
+      <Card>
+        <CardHeader title="Online now" subtitle="Refreshes every 30 seconds" />
+        {data.online_now.length ? (
+          <ul className="divide-y divide-line text-sm">{data.online_now.map((u) => (
+            <li key={u.id} className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 py-2 hover:bg-paper" onClick={() => openUser(u.id)}>
+              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="font-medium">{u.name}</span><span className="text-sub">{u.email}</span>
+              <span>{u.location ?? "Location unknown"}</span><span className="text-sub">{u.device ?? ""}</span>
+              <span className="ml-auto font-mono text-xs text-sub">seen {when(u.last_seen_at)}</span>
+            </li>
+          ))}</ul>
+        ) : <p className="text-sm text-sub">Nobody is online right now.</p>}
+      </Card>
+      <Card>
+        <CardHeader title="Recent sign-ins and sign-ups" subtitle="Time, place, IP address and device"
+          action={<Button variant="outline" onClick={() => downloadCsv("oracy-sign-ins.csv", data.recent.map((r) => ({ time: r.at, event: r.type, email: r.email, location: r.location, ip: r.ip, device: r.device, os: r.os, browser: r.browser, timezone: r.timezone })))}>Export CSV</Button>} />
+        <Table head={["Time", "Event", "User", "Location", "IP", "Device"]}>
+          {data.recent.map((r) => (
+            <tr key={r.id} className={r.user_id ? "cursor-pointer hover:bg-paper" : ""} onClick={() => r.user_id && openUser(r.user_id)}>
+              <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{when(r.at)}</td>
+              <td className="px-3 py-2"><Badge tone={EVENT_TONE[r.type] ?? "neutral"}>{EVENT_LABEL[r.type] ?? r.type}</Badge></td>
+              <td className="px-3 py-2">{r.email ?? "—"}</td>
+              <td className="px-3 py-2">{r.location ?? "—"}{r.timezone && <span className="block text-xs text-sub">{r.timezone}</span>}</td>
+              <td className="px-3 py-2 font-mono text-xs">{r.ip ?? "—"}</td>
+              <td className="px-3 py-2"><Device log={r} /></td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card><CardHeader title="Where users sign in from" /><HBars rows={data.locations.map((r) => ({ label: r.label, value: r.count }))} empty="No locations recorded yet." /></Card>
+        <Card><CardHeader title="Countries" /><HBars rows={data.countries.map((r) => ({ label: r.label, value: r.count }))} empty="No countries recorded yet." /></Card>
+        <Card><CardHeader title="Devices and systems" /><HBars rows={[...data.devices, ...data.systems].map((r, i) => ({ label: r.label, value: r.count, tone: i < data.devices.length ? "bg-cobalt" : "bg-coffee" }))} empty="No devices recorded yet." /></Card>
+        <Card><CardHeader title="Browsers" /><HBars rows={data.browsers.map((r) => ({ label: r.label, value: r.count }))} empty="No browsers recorded yet." /></Card>
+      </div>
+      <Card><CardHeader title="Sign-ins by hour" subtitle="UTC; India is UTC+5:30" /><Bars values={data.by_hour_utc} labels={hours} label="Sign-ins by hour of day" /></Card>
+    </div>
+  );
+}
+
 function OverviewTab() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<AdminOverview>();
@@ -163,13 +238,16 @@ function UsersTab({ openUser }: { openUser: (id: string) => void }) {
       <CardHeader title={`Users (${total})`} action={<Button variant="outline" onClick={() => downloadCsv("oracy-users.csv", rows as unknown as Record<string, unknown>[])}>Export CSV</Button>} />
       <div className="mb-4 max-w-sm"><TextField label="Search by name or email" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {error && <Notice tone="bad">{error}</Notice>}
-      <Table head={["Name", "Email", "Joined", "Last sign-in", "Interviews", "Avg score", "Avg integrity"]}>
+      <Table head={["Name", "Email", "Joined", "Last sign-in", "Last seen", "Location", "Device", "Interviews", "Avg score", "Avg integrity"]}>
         {rows.map((u) => (
           <tr key={u.id} className="cursor-pointer hover:bg-paper" onClick={() => openUser(u.id)}>
-            <td className="px-3 py-2 font-medium">{u.name} {u.is_admin && <Badge tone="info">admin</Badge>}</td>
+            <td className="px-3 py-2 font-medium">{u.online && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-500" title="Online now" />}{u.name} {u.is_admin && <Badge tone="info">admin</Badge>}</td>
             <td className="px-3 py-2">{u.email}</td>
-            <td className="px-3 py-2">{day(u.created_at)}</td>
-            <td className="px-3 py-2">{when(u.last_login_at)}</td>
+            <td className="px-3 py-2">{day(u.created_at)}{u.signup_location && <span className="block text-xs text-sub">{u.signup_location}</span>}</td>
+            <td className="px-3 py-2">{when(u.last_login_at)}<span className="block text-xs text-sub">{u.login_count} sign-ins</span></td>
+            <td className="px-3 py-2">{when(u.last_seen_at)}</td>
+            <td className="px-3 py-2">{u.location ?? "—"}{u.ip && <span className="block font-mono text-xs text-sub">{u.ip}</span>}</td>
+            <td className="px-3 py-2">{u.device ?? "—"}</td>
             <td className="px-3 py-2">{u.completed}/{u.interviews}</td>
             <td className="px-3 py-2">{num(u.avg_overall)}</td>
             <td className="px-3 py-2"><Badge tone={integrityTone(u.avg_integrity)}>{num(u.avg_integrity)}</Badge></td>
@@ -237,20 +315,22 @@ function LogsTab() {
   useEffect(() => { const t = window.setTimeout(() => load(0), 300); return () => window.clearTimeout(t); }, [load]);
   return (
     <Card>
-      <CardHeader title={`Activity log (${total})`} subtitle="Sign-ins, failed sign-ins, interviews, proctoring and resume analyses. Kept for 180 days."
-        action={<Button variant="outline" onClick={() => downloadCsv("oracy-activity.csv", rows.map((r) => ({ time: r.at, event: r.type, email: r.email, details: metaText(r) })))}>Export CSV</Button>} />
+      <CardHeader title={`Activity log (${total})`} subtitle="Sign-ins and sign-outs, pages opened, interviews, quizzes, proctoring, resume analyses and PDF downloads. Kept for 180 days."
+        action={<Button variant="outline" onClick={() => downloadCsv("oracy-activity.csv", rows.map((r) => ({ time: r.at, event: r.type, email: r.email, location: r.location, ip: r.ip, device: r.device, os: r.os, browser: r.browser, details: metaText(r) })))}>Export CSV</Button>} />
       <div className="mb-4 flex flex-wrap items-end gap-4">
         <div className="w-56"><SelectField label="Event" value={type} onChange={(e) => setType(e.target.value)}
           options={[{ value: "", label: "All events" }, ...Object.entries(EVENT_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
         <div className="w-72"><TextField label="Email contains" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>
       {error && <Notice tone="bad">{error}</Notice>}
-      <Table head={["Time", "Event", "User", "Details"]}>
+      <Table head={["Time", "Event", "User", "Location", "Device", "Details"]}>
         {rows.map((r) => (
           <tr key={r.id}>
             <td className="whitespace-nowrap px-3 py-2 font-mono text-xs">{when(r.at)}</td>
             <td className="px-3 py-2"><Badge tone={EVENT_TONE[r.type] ?? "neutral"}>{EVENT_LABEL[r.type] ?? r.type}</Badge></td>
             <td className="px-3 py-2">{r.email ?? <span className="text-sub">anonymous</span>}</td>
+            <td className="px-3 py-2">{r.location ?? "—"}{r.ip && <span className="block font-mono text-xs text-sub">{r.ip}</span>}</td>
+            <td className="px-3 py-2"><Device log={r} /></td>
             <td className="px-3 py-2 text-sub">{metaText(r)}</td>
           </tr>
         ))}
@@ -271,12 +351,17 @@ function UserModal({ id, onClose, openInterview }: { id: string; onClose: () => 
       {error && <Notice tone="bad">{error}</Notice>}
       {!data ? <p className="text-sm text-sub">Loading…</p> : (
         <div className="space-y-5 text-sm">
-          <p className="text-sub">Joined {when(data.user.created_at)} · last sign-in {when(data.user.last_login_at)}</p>
+          <div className="grid gap-1 text-sub sm:grid-cols-2">
+            <p>Joined {when(data.user.created_at)}{data.user.signup_location ? ` from ${data.user.signup_location}` : ""}</p>
+            <p>Last sign-in {when(data.user.last_login_at)} ({data.user.login_count ?? 0} in total)</p>
+            <p>Last seen {when(data.user.last_seen_at)}</p>
+            <p>Last location {data.user.location ?? "unknown"}</p>
+          </div>
           <div><h3 className="mb-2 font-medium">Interviews ({data.interviews.length})</h3>
             {data.interviews.length ? <InterviewRows rows={data.interviews} onOpen={openInterview} showUser={false} /> : <p className="text-sub">No interviews.</p>}</div>
           <div><h3 className="mb-2 font-medium">Recent activity</h3>
             <ul className="max-h-60 space-y-1 overflow-y-auto">{data.activity.map((a) => (
-              <li key={a.id}><span className="mr-2 font-mono text-xs text-sub">{when(a.at)}</span>{EVENT_LABEL[a.type] ?? a.type} <span className="text-sub">{metaText(a)}</span></li>
+              <li key={a.id}><span className="mr-2 font-mono text-xs text-sub">{when(a.at)}</span>{EVENT_LABEL[a.type] ?? a.type} <span className="text-sub">{[metaText(a), a.location, a.device && `${a.device} · ${a.os ?? ""}`].filter(Boolean).join(" · ")}</span></li>
             ))}</ul></div>
         </div>
       )}
@@ -298,6 +383,10 @@ function InterviewModal({ id, onClose }: { id: string; onClose: () => void }) {
             <Stat label="Overall" value={num(data.overall)} /><Stat label="Speech" value={num(data.speech_score)} />
             <Stat label="Body" value={num(data.body_score)} /><Stat label="Integrity" value={num(data.integrity)} hint={data.terminated ? "terminated" : undefined} />
           </div>
+          <div><h3 className="mb-2 font-medium">Answer marks (NLP model)</h3>
+            {data.answers?.length ? <ol className="space-y-1">{data.answers.map((a, i) => (
+              <li key={i}><Badge tone={a.score >= 6 ? "ok" : a.score >= 4 ? "warn" : "bad"}>{a.score}/10</Badge> <span className="text-sub">{a.kind}</span> {a.q}</li>
+            ))}</ol> : <p className="text-sub">No answer marks saved.</p>}</div>
           <div><h3 className="mb-2 font-medium">Proctoring warnings</h3>
             {data.proctoring?.events.length ? <ul className="space-y-1">{data.proctoring.events.map((e, i) => (
               <li key={i}><span className="mr-2 font-mono text-xs text-sub">{ts(e.at_ms)}</span><Badge tone="warn">{ruleLabel(e.code)}</Badge> {e.reason}</li>
@@ -316,7 +405,7 @@ function InterviewModal({ id, onClose }: { id: string; onClose: () => void }) {
 
 export function AdminPage() {
   const isAdmin = useIsAdmin();
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("tracking");
   const [userId, setUserId] = useState<string | null>(null);
   const [interviewId, setInterviewId] = useState<string | null>(null);
 
@@ -329,16 +418,17 @@ export function AdminPage() {
       </>
     );
   }
-  const tabs: [Tab, string][] = [["overview", "Overview"], ["users", "Users"], ["interviews", "Interviews"], ["logs", "Activity log"]];
+  const tabs: [Tab, string][] = [["tracking", "User tracking"], ["users", "Users"], ["logs", "Activity log"], ["overview", "Analytics"], ["interviews", "Interviews"]];
   return (
     <>
-      <PageHeader eyebrow={<Badge tone="info">Admin</Badge>} title="Admin panel" description="Users, interview results, proctoring integrity and the activity log." />
+      <PageHeader eyebrow={<Badge tone="info">Admin</Badge>} title="Admin panel" description="Track users: sign-ins and sign-ups with time, place and device, what they do, and their interview results." />
       <div role="tablist" aria-label="Admin sections" className="mb-6 flex flex-wrap gap-2">
         {tabs.map(([value, label]) => (
           <button key={value} role="tab" aria-selected={tab === value} type="button" onClick={() => setTab(value)}
             className={`rounded-full border px-4 py-2 text-sm font-medium transition ${tab === value ? "border-cobalt bg-cobalt text-onaccent" : "border-line text-ink/75 hover:border-cobalt"}`}>{label}</button>
         ))}
       </div>
+      {tab === "tracking" && <TrackingTab openUser={setUserId} />}
       {tab === "overview" && <OverviewTab />}
       {tab === "users" && <UsersTab openUser={setUserId} />}
       {tab === "interviews" && <InterviewsTab openInterview={setInterviewId} />}

@@ -4,12 +4,15 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { useSession } from "@/hooks/useSession";
-import { saveAttireCheck, saveInterviewTranscript, saveProctoring, type ResumeContext, type TranscriptTurn } from "@/services/api";
+import { saveAttireCheck, saveInterviewAnswers, saveInterviewTranscript, saveProctoring, type ResumeContext, type TranscriptTurn } from "@/services/api";
 import { useProctor } from "@/features/questionnaire/useProctor";
 import { useVoiceGuard, useVoiceTest } from "@/features/questionnaire/voice";
 import { hasSecondScreen } from "./proctoring/integrity";
 import { ProctorCheck, ProctorSummary } from "./proctoring/ProctorPanels";
 import { useLockdown } from "./proctoring/useLockdown";
+import { downloadReportPdf } from "./reportPdf";
+import { track } from "@/services/activity";
+import type { SavedAnswer } from "@/services/admin";
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
 import { FeedbackCards, type FeedbackItem } from "./FeedbackCards";
@@ -150,9 +153,18 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     if ((state === "complete" || state === "idle") && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
   }, [state]);
 
+  // Answer marks in question order, for saving and for the PDF.
+  const answerMarks: SavedAnswer[] = feedback.filter((item) => item.status === "done" && item.result?.available).slice().reverse()
+    .map((item) => ({
+      q: item.ask.q.slice(0, 600), kind: item.ask.kind, topic: item.ask.topic.slice(0, 80), score: item.result!.score ?? 0,
+      verdict: item.result!.verdict ?? "", criteria: (item.result!.criteria ?? {}) as Record<string, number>,
+      correct: (item.result!.correct ?? "").slice(0, 600), missing: (item.result!.missing ?? "").slice(0, 600),
+    }));
+
   // Save the proctoring log with the report, for the organisation's review.
   useEffect(() => {
     if (state !== "complete" || !session.sessionId) return;
+    if (answerMarks.length) void saveInterviewAnswers(session.sessionId, answerMarks.slice(0, 30)).catch(() => undefined);
     void saveProctoring(session.sessionId, {
       events: proctorLog.slice(0, 50), terminated, max_warnings: MAX_WARNINGS,
       voice_checked: Boolean(voice.profile), single_screen: !secondScreen,
@@ -509,7 +521,11 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
       <FeedbackCards items={feedback} />
 
       {(report || (terminated && state === "complete")) && <ProctorSummary warnings={proctorLog} terminated={terminated} />}
-      {report && <InterviewReportPanel report={report} attire={attire} onPracticeAgain={practiceAgain} />}
+      {report && <InterviewReportPanel report={report} attire={attire} onPracticeAgain={practiceAgain} onDownloadPdf={() => {
+        downloadReportPdf({ candidate: { name: user.name, email: user.email }, role, date: new Date(startedAt.current || Date.now()), report,
+          answers: answerMarks, proctoring: { events: proctorLog, terminated } });
+        track("report_downloaded", { role });
+      }} />}
     </main>
   );
 }

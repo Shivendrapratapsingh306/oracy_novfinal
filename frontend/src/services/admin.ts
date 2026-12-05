@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { authFetch } from "./auth";
 import { useSession } from "@/hooks/useSession";
 
@@ -22,6 +23,8 @@ export interface AdminOverview {
 export interface AdminUser {
   id: string; name: string; email: string; created_at: string; last_login_at: string | null; last_interview_at: string | null;
   interviews: number; completed: number; avg_overall: number | null; avg_integrity: number | null; is_admin: boolean;
+  last_seen_at: string | null; online: boolean; login_count: number; location: string | null; signup_location: string | null;
+  device: string | null; ip: string | null;
 }
 
 export interface AdminInterview {
@@ -30,10 +33,26 @@ export interface AdminInterview {
   integrity: number | null; warnings: number; terminated: boolean;
 }
 
-export interface AdminLog { id: string; type: string; user_id: string | null; email: string | null; meta: Record<string, unknown>; at: string }
+export interface AdminLog {
+  id: string; type: string; user_id: string | null; email: string | null; meta: Record<string, unknown>; at: string;
+  location: string | null; ip: string | null; device: string | null; os: string | null; browser: string | null; timezone: string | null;
+}
+
+export interface AdminTracking {
+  days: number;
+  online_now: { id: string; name: string; email: string; last_seen_at: string; location: string | null; device: string | null }[];
+  counts: Record<"login" | "signup" | "login_failed" | "logout", number>;
+  recent: AdminLog[];
+  locations: { label: string; count: number }[]; countries: { label: string; count: number }[];
+  devices: { label: string; count: number }[]; systems: { label: string; count: number }[]; browsers: { label: string; count: number }[];
+  by_hour_utc: number[];
+}
+
+export interface SavedAnswer { q: string; kind: "technical" | "behavioural"; topic: string; score: number; verdict: string; criteria: Record<string, number>; correct: string; missing: string }
 
 export interface AdminUserDetail {
-  user: { id: string; name: string; email: string; created_at: string; last_login_at?: string; is_admin: boolean };
+  user: { id: string; name: string; email: string; created_at: string; last_login_at?: string; last_seen_at?: string; login_count?: number;
+    is_admin: boolean; location: string | null; signup_location: string | null };
   interviews: AdminInterview[];
   activity: AdminLog[];
 }
@@ -41,6 +60,7 @@ export interface AdminUserDetail {
 export interface AdminInterviewDetail extends AdminInterview {
   transcript: { speaker: "interviewer" | "candidate"; text: string; at_ms: number }[];
   proctoring: { events: { at_ms: number; code: string; reason: string }[]; terminated: boolean; integrity?: { score: number; band: string } } | null;
+  answers: SavedAnswer[];
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -60,6 +80,7 @@ export const adminApi = {
   interviews: (status: string, flagged: boolean, skip = 0, limit = 50) =>
     get<{ total: number; interviews: AdminInterview[] }>(`/interviews?${qs({ status, flagged, skip, limit })}`),
   interview: (id: string) => get<AdminInterviewDetail>(`/interviews/${encodeURIComponent(id)}`),
+  tracking: (days: number) => get<AdminTracking>(`/tracking?${qs({ days })}`),
   logs: (type: string, q: string, skip = 0, limit = 100) =>
     get<{ total: number; types: string[]; logs: AdminLog[] }>(`/logs?${qs({ type, q, skip, limit })}`),
 };
@@ -101,4 +122,11 @@ export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {
   link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Candidate pages (interview, quiz) send admins back to the admin panel. */
+export function useCandidateOnly() {
+  const isAdmin = useIsAdmin();
+  const router = useRouter();
+  useEffect(() => { if (isAdmin) router.replace("/dashboard/admin"); }, [isAdmin, router]);
 }

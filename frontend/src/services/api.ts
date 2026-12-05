@@ -176,6 +176,13 @@ export interface ProctoringLog {
   single_screen: boolean;
 }
 
+/** Saves each answer's NLP marks with the interview (for the report, the PDF and the admin panel). */
+export async function saveInterviewAnswers(id: string, answers: object[]) {
+  return jsonOrThrow<void>(await authFetch(`/interviews/${encodeURIComponent(id)}/answers`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ answers }),
+  }), "Saving the answer marks");
+}
+
 /** Saves the interview's proctoring warnings; the server works out the integrity score. */
 export async function saveProctoring(id: string, log: ProctoringLog) {
   return jsonOrThrow<void>(await authFetch(`/interviews/${encodeURIComponent(id)}/proctoring`, {

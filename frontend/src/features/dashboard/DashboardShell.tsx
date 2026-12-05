@@ -15,6 +15,11 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut, verifySession, type Session } from "@/services/auth";
 import { DashboardContext, useDashboard } from "@/features/dashboard/DashboardContext";
 import { useIsAdmin } from "@/services/admin";
+import { usePageViews } from "@/services/activity";
+
+const ADMIN_NAV: { label: string; href: string; icon: IconName; exact?: boolean }[] = [
+  { label: "Admin Panel", href: "/dashboard/admin", icon: "building" },
+];
 
 const NAV: { label: string; href: string; icon: IconName; exact?: boolean }[] = [
   { label: "Overview", href: "/dashboard", icon: "home", exact: true },
@@ -80,7 +85,9 @@ function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement
 function SignedInShell({ session, children }: { session: Session; children: ReactNode }) {
   const { data, update } = useDashboardData(session.email, session.name);
   const isAdmin = useIsAdmin();
-  const nav = isAdmin ? [...NAV, { label: "Admin Panel", href: "/dashboard/admin", icon: "building" as IconName }] : NAV;
+  // Admins get an admin-only workspace: none of the candidate pages.
+  const nav = isAdmin ? ADMIN_NAV : NAV;
+  usePageViews();
   const pathname = usePathname();
   const router = useRouter();
   const [drawer, setDrawer] = useState(false);
@@ -93,6 +100,10 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
   );
 
   useEffect(() => setDrawer(false), [pathname]);
+
+  useEffect(() => {
+    if (isAdmin && !pathname.startsWith("/dashboard/admin")) router.replace("/dashboard/admin");
+  }, [isAdmin, pathname, router]);
 
   useEffect(() => {
     if (!drawer) return;
@@ -174,8 +185,8 @@ function SignedInShell({ session, children }: { session: Session; children: Reac
             </nav>
             <LanguageToggle />
             <ThemeToggle />
-            <NotificationMenu />
-            <ProfileMenu onSignOut={handleSignOut} />
+            {!isAdmin && <NotificationMenu />}
+            <ProfileMenu onSignOut={handleSignOut} isAdmin={Boolean(isAdmin)} />
           </header>
 
           <main id="main" tabIndex={-1} className="px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
@@ -250,7 +261,7 @@ function NotificationMenu() {
   );
 }
 
-function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
+function ProfileMenu({ onSignOut, isAdmin }: { onSignOut: () => void; isAdmin: boolean }) {
   const { data, displayName, session } = useDashboard();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -270,12 +281,14 @@ function ProfileMenu({ onSignOut }: { onSignOut: () => void }) {
           <div className="px-3 py-3">
             <p className="truncate text-sm font-medium text-ink">{displayName}</p>
             <p className="truncate text-xs text-sub">{session.email}</p>
-            <p className="mt-2 text-xs text-sub">Profile {completion.percent}% complete</p>
+            <p className="mt-2 text-xs text-sub">{isAdmin ? "Administrator" : `Profile ${completion.percent}% complete`}</p>
           </div>
           <div className="border-t border-line pt-1">
-            <Link href="/dashboard/profile" onClick={() => setOpen(false)} className={row}><Icon name="user" className="h-4 w-4" /> My Profile</Link>
-            <Link href="/dashboard/career" onClick={() => setOpen(false)} className={row}><Icon name="briefcase" className="h-4 w-4" /> Career goals</Link>
-            <Link href="/dashboard/settings" onClick={() => setOpen(false)} className={row}><Icon name="settings" className="h-4 w-4" /> Settings</Link>
+            {!isAdmin && <>
+              <Link href="/dashboard/profile" onClick={() => setOpen(false)} className={row}><Icon name="user" className="h-4 w-4" /> My Profile</Link>
+              <Link href="/dashboard/career" onClick={() => setOpen(false)} className={row}><Icon name="briefcase" className="h-4 w-4" /> Career goals</Link>
+              <Link href="/dashboard/settings" onClick={() => setOpen(false)} className={row}><Icon name="settings" className="h-4 w-4" /> Settings</Link>
+            </>}
             <Link href="/" onClick={() => setOpen(false)} className={row}><Icon name="home" className="h-4 w-4" /> Oracy home</Link>
           </div>
           <div className="border-t border-line pt-1">
