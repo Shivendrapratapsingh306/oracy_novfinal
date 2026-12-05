@@ -102,7 +102,20 @@ export function useVoiceTest(existing?: MediaStream) {
  * During the quiz: warns when someone speaks for about a second. A voice whose pitch is far from the person's own
  * (from the voice test) is reported as another voice. A deterrent, not exact speaker identification.
  */
-export function useVoiceGuard(stream: MediaStream | undefined, active: boolean, profile: VoiceProfile | null, onHeard: (reason: string) => void) {
+export interface VoiceGuardOptions {
+  /** Only report a voice that is not the candidate's own (interviews, where the candidate is meant to talk). */
+  otherVoiceOnly?: boolean;
+  /** Relative pitch difference that counts as another voice (default 0.3). */
+  otherVoiceRatio?: number;
+  /** While this returns true nothing is reported (for example while the interviewer is speaking). */
+  paused?: () => boolean;
+  label?: string;
+}
+
+export function useVoiceGuard(stream: MediaStream | undefined, active: boolean, profile: VoiceProfile | null,
+  onHeard: (reason: string, code: "talking" | "other_voice") => void, options: VoiceGuardOptions = {}) {
+  const opts = useRef(options);
+  opts.current = options;
   const heard = useRef(onHeard);
   heard.current = onHeard;
   useEffect(() => {
@@ -111,14 +124,20 @@ export function useVoiceGuard(stream: MediaStream | undefined, active: boolean, 
     if (!meter) return;
     const limit = Math.max(profile.noise * 3, 0.02);
     let hits = 0;
+    let strikes = 0;
     let pitches: number[] = [];
     const timer = window.setInterval(() => {
+      const { otherVoiceOnly = false, otherVoiceRatio = 0.3, paused, label = "quiz" } = opts.current;
+      if (paused?.()) { hits = 0; pitches = []; return; }
       const { rms, pitch } = meter.read();
       if (rms > limit) { hits += 1; if (pitch) pitches.push(pitch); } else hits = Math.max(0, hits - 1);
       if (hits >= 8) {
-        const other = pitches.length >= 3 && Math.abs(median(pitches) - profile.pitch) / profile.pitch > 0.3;
+        const other = pitches.length >= 3 && Math.abs(median(pitches) - profile.pitch) / profile.pitch > otherVoiceRatio;
         hits = 0; pitches = [];
-        heard.current(other ? "Another voice was heard." : "Talking was heard during the quiz.");
+        // In interviews one odd reading can be the candidate's own intonation, so two in a row are needed.
+        strikes = other ? strikes + 1 : 0;
+        if (other && (!otherVoiceOnly || strikes >= 2)) { strikes = 0; heard.current("Another voice was heard.", "other_voice"); }
+        else if (!other && !otherVoiceOnly) heard.current(`Talking was heard during the ${label}.`, "talking");
       }
       if (pitches.length > 40) pitches = pitches.slice(-20);
     }, 100);

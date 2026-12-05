@@ -168,6 +168,21 @@ export async function saveAttireCheck(id: string, attire: object) {
   }), "Saving the outfit check");
 }
 
+export interface ProctoringLog {
+  events: { at_ms: number; code: string; reason: string }[];
+  terminated: boolean;
+  max_warnings: number;
+  voice_checked: boolean;
+  single_screen: boolean;
+}
+
+/** Saves the interview's proctoring warnings; the server works out the integrity score. */
+export async function saveProctoring(id: string, log: ProctoringLog) {
+  return jsonOrThrow<void>(await authFetch(`/interviews/${encodeURIComponent(id)}/proctoring`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(log),
+  }), "Saving the proctoring log");
+}
+
 export async function createQuizRoom(payload: { mode: "proctor" | "participate"; count: number; name: string }) {
   return jsonOrThrow<{ code: string; host_token: string; max_guests: number }>(await authFetch("/quiz/rooms", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),

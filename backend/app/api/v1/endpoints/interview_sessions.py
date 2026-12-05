@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.security import get_current_user
 from app.services import interview_store
+from app.services.proctoring import PENALTY, integrity_score
 from app.services.answer_evaluator import LLMConfigurationError, evaluate_answer, evaluation_available
 from app.services.realtime_interviewer import RealtimeUnavailable, create_client_secret
 
@@ -55,6 +56,24 @@ class Swatch(BaseModel):
 
     name: str = Field(max_length=40)
     hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class ProctorEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    at_ms: int = Field(ge=0, le=4 * 60 * 60 * 1000)
+    code: str = Field(max_length=40)
+    reason: str = Field(max_length=200)
+
+
+class ProctoringLog(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    events: list[ProctorEvent] = Field(default_factory=list, max_length=50)
+    terminated: bool = False
+    max_warnings: int = Field(default=3, ge=1, le=10)
+    voice_checked: bool = False
+    single_screen: bool = True
 
 
 class AttireCheck(BaseModel):
@@ -117,7 +136,7 @@ async def get_session(session_id: str, user: dict = Depends(get_current_user)):
     if doc is None:
         raise HTTPException(status_code=404, detail="Interview not found.")
     return {**_summary(doc), "questions": doc.get("questions", []), "transcript": doc.get("transcript", []),
-            "report": doc.get("report"), "attire": doc.get("attire")}
+            "report": doc.get("report"), "attire": doc.get("attire"), "proctoring": doc.get("proctoring")}
 
 
 @router.post("/interviews/{session_id}/transcript", status_code=status.HTTP_204_NO_CONTENT)
@@ -135,6 +154,17 @@ async def save_attire(session_id: str, payload: AttireCheck, user: dict = Depend
     await interview_store.update_session(session_id, user["_id"], {"attire": payload.model_dump()})
 
 
+
+
+@router.post("/interviews/{session_id}/proctoring", status_code=status.HTTP_204_NO_CONTENT)
+async def save_proctoring(session_id: str, payload: ProctoringLog, user: dict = Depends(get_current_user)):
+    """Stores the proctoring warnings and an integrity score worked out here, not trusted from the browser."""
+    if await interview_store.get_session(session_id, user["_id"]) is None:
+        raise HTTPException(status_code=404, detail="Interview not found.")
+    events = [{**event.model_dump(), "code": event.code if event.code in PENALTY else "other"} for event in payload.events]
+    record = {**payload.model_dump(), "events": events,
+              "integrity": integrity_score([event["code"] for event in events], payload.terminated)}
+    await interview_store.update_session(session_id, user["_id"], {"proctoring": record})
 
 
 @router.post("/interviews/{session_id}/realtime-token")

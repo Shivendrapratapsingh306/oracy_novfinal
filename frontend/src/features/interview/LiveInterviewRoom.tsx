@@ -4,7 +4,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { useSession } from "@/hooks/useSession";
-import { saveAttireCheck, saveInterviewTranscript, type ResumeContext, type TranscriptTurn } from "@/services/api";
+import { saveAttireCheck, saveInterviewTranscript, saveProctoring, type ResumeContext, type TranscriptTurn } from "@/services/api";
+import { useProctor } from "@/features/questionnaire/useProctor";
+import { useVoiceGuard, useVoiceTest } from "@/features/questionnaire/voice";
+import { hasSecondScreen } from "./proctoring/integrity";
+import { ProctorCheck, ProctorSummary } from "./proctoring/ProctorPanels";
+import { useLockdown } from "./proctoring/useLockdown";
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
 import { FeedbackCards, type FeedbackItem } from "./FeedbackCards";
@@ -105,6 +110,55 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   const ended = useRef(false);
   const live = state === "live";
 
+  // ---------- proctoring (same rules as the proctored quiz, plus a lockdown of the page) ----------
+  const MAX_WARNINGS = 3;
+  const voice = useVoiceTest();
+  const [agreed, setAgreed] = useState(false);
+  const [secondScreen, setSecondScreen] = useState(false);
+  const [micStream, setMicStream] = useState<MediaStream>();
+  const [terminated, setTerminated] = useState(false);
+  const startedAt = useRef(0);
+  const mayaQuietUntil = useRef(0);
+  const terminateRef = useRef<() => void>(() => undefined);
+  const proctor = useProctor(camera.videoRef, live, () => terminateRef.current(), { maxWarnings: MAX_WARNINGS, awayMs: 5000, label: "interview" });
+  useVoiceGuard(micStream, live, voice.profile, proctor.warn, {
+    otherVoiceOnly: true, otherVoiceRatio: 0.4, label: "interview",
+    // Maya's own voice from the speakers must not count as another voice.
+    paused: () => speakingRef.current || performance.now() < mayaQuietUntil.current,
+  });
+  const lockdown = useLockdown(live, proctor.warn);
+  const proctorLog = proctor.warnings.map((w) => ({ at_ms: Math.max(0, w.at - startedAt.current), code: w.code, reason: w.reason }));
+
+  useEffect(() => {
+    if (live) return;
+    const check = () => setSecondScreen(hasSecondScreen());
+    check();
+    const timer = window.setInterval(check, 2000);
+    return () => window.clearInterval(timer);
+  }, [live]);
+
+  useEffect(() => {
+    if (live && !camera.cameraOn) proctor.warn("Your camera was turned off.", "camera_off");
+  }, [live, camera.cameraOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!interviewerSpeaking) mayaQuietUntil.current = performance.now() + 1500;
+  }, [interviewerSpeaking]);
+
+  // Leave full screen once the interview is over.
+  useEffect(() => {
+    if ((state === "complete" || state === "idle") && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }, [state]);
+
+  // Save the proctoring log with the report, for the organisation's review.
+  useEffect(() => {
+    if (state !== "complete" || !session.sessionId) return;
+    void saveProctoring(session.sessionId, {
+      events: proctorLog.slice(0, 50), terminated, max_warnings: MAX_WARNINGS,
+      voice_checked: Boolean(voice.profile), single_screen: !secondScreen,
+    }).catch(() => undefined);
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Start the camera as soon as the room opens so the check can run.
   useEffect(() => { void camera.start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -181,6 +235,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     realtimeDisconnect();
     sessionRef.current.finish();
   }, [offlineStop, realtimeDisconnect, flushRealtimeAnswer]);
+  terminateRef.current = () => { setTerminated(true); endInterview(); };
 
   // Live hints, refreshed twice a second.
   useEffect(() => {
@@ -218,6 +273,11 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function startInterview() {
+    // Full screen must be asked for inside the click, before anything is awaited.
+    void lockdown.enterFullscreen();
+    proctor.reset();
+    setTerminated(false);
+    startedAt.current = Date.now();
     ended.current = false;
     questionIndex.current = -1;
     asks.current = buildAsks(type, role, 10, resume?.questions);
@@ -231,6 +291,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     setCaption("");
     const askList = asks.current.map((item) => item.q);
     await session.start(role, aiCoaching, resume, (sessionId, microphone) => {
+      setMicStream(microphone);
       if (attire && attire.verdict !== "no-person") {
         void saveAttireCheck(sessionId, {
           verdict: attire.verdict, reason: attire.reason.slice(0, 300), undertone: attire.undertone ?? null,
@@ -282,6 +343,8 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
 
   function practiceAgain() {
     session.reset();
+    proctor.reset();
+    setTerminated(false);
     setTurns([]);
     setCaption("");
     void camera.start();
@@ -321,9 +384,31 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
         </div>
         <div className="flex items-center gap-3">
           {live && <span className="rounded-full bg-red-600 px-3 py-1 font-mono text-xs text-white">● {timestamp(elapsedMs)}</span>}
-          <Button variant="ghost" onClick={() => { endInterview(); camera.stop(); onExit(); }}>Back to setup</Button>
+          {live && <span className={`rounded-full px-3 py-1 text-xs font-medium ${proctor.warnings.length ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>Proctored · warnings {proctor.warnings.length}/{MAX_WARNINGS}</span>}
+          {!live && state !== "finishing" && <Button variant="ghost" onClick={() => { endInterview(); camera.stop(); onExit(); }}>Back to setup</Button>}
         </div>
       </header>
+
+      {live && proctor.notice && (
+        <div role="alert" className="sticky top-20 z-40 mb-4 flex items-start justify-between gap-3 rounded-xl bg-amber-100 p-4 text-sm text-amber-950 shadow-lift">
+          <span><strong>Warning {proctor.warnings.length}/{MAX_WARNINGS}:</strong> {proctor.notice} {proctor.remaining} left before the interview ends.</span>
+          <button type="button" className="text-amber-900 underline" onClick={proctor.clearNotice}>OK</button>
+        </div>
+      )}
+      {live && lockdown.blocked && <p role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-sm text-white shadow-lift">{lockdown.blocked}</p>}
+      {live && proctor.visionError && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{proctor.visionError}</p>}
+      {live && !lockdown.fullscreen && (
+        <div role="dialog" aria-modal="true" aria-label="Return to full screen" className="fixed inset-0 z-[60] grid place-items-center bg-ink/95 p-6 text-center text-white">
+          <div className="max-w-md">
+            <h2 className="font-display text-3xl">You left full screen</h2>
+            <p className="mt-3 text-white/80">This counts as a warning. Return to full screen to continue, or end the interview to leave.</p>
+            <div className="mt-6 flex justify-center gap-3">
+              <Button onClick={() => void lockdown.enterFullscreen()}>Return to full screen</Button>
+              <Button variant="outline" onClick={endInterview}>End interview</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {state === "error" && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{session.error}</p>}
 
@@ -348,13 +433,9 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             </div>
             {(live || state === "finishing") && (
               <div className="flex flex-wrap items-center gap-2 p-4">
-                <Button variant="outline" onClick={session.toggleMic}>{session.micOn ? "Mute" : "Unmute"}</Button>
-                <Button variant="outline" onClick={camera.toggle}>{camera.cameraOn ? "Camera off" : "Camera on"}</Button>
                 <label className="flex items-center gap-2 text-sm text-ink/80"><input type="checkbox" className="accent-cobalt" checked={showHints} onChange={(e) => setShowHints(e.target.checked)} /> Live hints</label>
                 <span className="flex-1" />
                 {mode === "offline" && live && <Button variant="outline" disabled={interviewerSpeaking} onClick={offline.next}>Done answering</Button>}
-                {mode === "offline" && live && current?.hint && <Button variant="ghost" onClick={() => setReveal(`Hint: ${current.hint}`)}>Hint</Button>}
-                {mode === "offline" && live && current?.ideal && <Button variant="ghost" onClick={() => setReveal(`Ideal answer: ${current.ideal}`)}>Show answer</Button>}
                 {mode === "offline" && interviewerSpeaking && <Button variant="ghost" onClick={offline.skip}>Skip voice</Button>}
                 <Button onClick={endInterview} disabled={state === "finishing"}>{state === "finishing" ? "Preparing report…" : "End interview"}</Button>
               </div>
@@ -364,6 +445,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
           {!live && state !== "finishing" && (
             <aside className="space-y-5">
               <CameraCheck camera={camera} attire={attire} setAttire={setAttire} calibrated={calibrated} setCalibrated={setCalibrated} />
+              <ProctorCheck voice={voice} secondScreen={secondScreen} agreed={agreed} setAgreed={setAgreed} maxWarnings={MAX_WARNINGS} />
               <div className="rounded-2xl border border-line bg-card p-5">
                 <p className="text-sm text-ink/75">Maya, your interviewer, talks with you in real time. Your video never leaves this browser: the server receives your microphone audio and number summaries of posture, eye contact and expressions.</p>
                 <fieldset className="mt-4">
@@ -382,9 +464,10 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />
                   <span>Use AI coaching for my report (shares the transcript and measurements with the configured AI provider).</span>
                 </label>
-                <Button className="w-full" disabled={state === "starting" || !camera.cameraOn} onClick={() => void startInterview()}>
+                <Button className="w-full" disabled={state === "starting" || !camera.cameraOn || !voice.profile || !agreed || secondScreen} onClick={() => void startInterview()}>
                   {state === "starting" ? "Connecting…" : "Start interview"}
                 </Button>
+                {(!voice.profile || !agreed || secondScreen) && <p className="mt-2 text-xs text-mute">Finish the proctoring check (voice, one screen, agree to the rules) to start.</p>}
                 {!calibrated && camera.trackingReady && <p className="mt-2 text-xs text-mute">Tip: calibrate first for a more accurate eye-contact estimate.</p>}
               </div>
             </aside>
@@ -425,6 +508,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
 
       <FeedbackCards items={feedback} />
 
+      {(report || (terminated && state === "complete")) && <ProctorSummary warnings={proctorLog} terminated={terminated} />}
       {report && <InterviewReportPanel report={report} attire={attire} onPracticeAgain={practiceAgain} />}
     </main>
   );

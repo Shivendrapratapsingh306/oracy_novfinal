@@ -102,3 +102,28 @@ def test_evaluate_answer_with_and_without_llm(client, monkeypatch):
     reply = client.post(url, json=body, headers=headers).json()
     assert reply["available"] is True and reply["score"] == 6
     assert client.post(url, json=body).status_code in {401, 403}
+
+
+def test_proctoring_log_is_saved_and_scored_on_the_server(client):
+    headers = make_user(client)
+    created = create(client, headers)
+    log = {"events": [{"at_ms": 12000, "code": "tab_switch", "reason": "You switched to another tab or window."},
+                      {"at_ms": 30000, "code": "phone", "reason": "A mobile phone was detected."},
+                      {"at_ms": 41000, "code": "made_up", "reason": "?"}],
+           "terminated": True, "max_warnings": 3, "voice_checked": True, "single_screen": True}
+    url = f"/api/v1/interviews/{created['session_id']}/proctoring"
+    assert client.post(url, json=log, headers=headers).status_code == 204
+    saved = client.get(f"/api/v1/interviews/{created['session_id']}", headers=headers).json()["proctoring"]
+    assert saved["events"][2]["code"] == "other"
+    assert saved["integrity"] == {"score": 40, "band": "Low", "by_rule": {"tab_switch": 1, "phone": 1, "other": 1}}
+    assert client.post(url, json={**log, "events": [{"at_ms": -1, "code": "x", "reason": "x"}]}, headers=headers).status_code == 422
+    other = make_user(client, "other@example.com")
+    assert client.post(url, json=log, headers=other).status_code == 404
+
+
+def test_integrity_score_rules():
+    from app.services.proctoring import integrity_score
+
+    assert integrity_score([], False) == {"score": 100, "band": "High", "by_rule": {}}
+    assert integrity_score(["looking_away"], False)["score"] == 90
+    assert integrity_score(["phone", "multiple_faces", "tab_switch", "devtools"], False)["score"] == 0

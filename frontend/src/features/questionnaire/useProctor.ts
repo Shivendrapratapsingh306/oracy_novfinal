@@ -17,7 +17,23 @@ let quietUntil = 0;
 /** Pause warnings briefly, for example while the browser's screen-share picker is open. */
 export function suspendProctor(ms: number) { quietUntil = Date.now() + ms; }
 
-export interface ProctorWarning { at: number; reason: string }
+/** Machine-readable rule that was broken (saved with interview reports for audit). */
+export type ProctorCode =
+  | "tab_switch" | "window_blur" | "fullscreen_exit" | "no_face" | "multiple_faces" | "looking_away" | "phone"
+  | "talking" | "other_voice" | "camera_off" | "second_screen" | "devtools" | "screenshot" | "other";
+
+export interface ProctorWarning { at: number; reason: string; code: ProctorCode }
+
+export interface ProctorOptions {
+  /** Faster checks and about one second of looking away (group quizzes). */
+  strict?: boolean;
+  /** Warnings before termination (default 3). */
+  maxWarnings?: number;
+  /** How long the candidate may look away before a warning, in ms. */
+  awayMs?: number;
+  /** Word used in messages, e.g. "quiz" or "interview". */
+  label?: string;
+}
 
 type Score = { categoryName: string; score: number };
 const pick = (list: Score[], name: string) => list.find((item) => item.categoryName === name)?.score ?? 0;
@@ -27,7 +43,12 @@ const pick = (list: Score[], name: string) => list.find((item) => item.categoryN
  * and a mobile phone in view. Three warnings end the quiz. `strict` warns after about one second of looking away
  * (used in group quizzes). It is a deterrent, not tamper-proof security.
  */
-export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: boolean, onTerminate: () => void, strict = false) {
+export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: boolean, onTerminate: () => void,
+  strictOrOptions: boolean | ProctorOptions = false) {
+  const options = typeof strictOrOptions === "boolean" ? { strict: strictOrOptions } : strictOrOptions;
+  const strict = options.strict ?? false;
+  const maxWarnings = options.maxWarnings ?? MAX_WARNINGS;
+  const label = options.label ?? "quiz";
   const [warnings, setWarnings] = useState<ProctorWarning[]>([]);
   const [notice, setNotice] = useState("");
   const [visionReady, setVisionReady] = useState(false);
@@ -40,31 +61,32 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
 
   const cooldown = strict ? 3000 : 5000;
   const tickMs = strict ? 400 : 700;
-  const awayLimit = strict ? 2 : 4; // consecutive checks: about 0.8 s strict, 2.8 s normal
+  // consecutive checks: about 0.8 s strict, 2.8 s normal, or the caller's own limit
+  const awayLimit = options.awayMs ? Math.max(1, Math.round(options.awayMs / tickMs)) : strict ? 2 : 4;
   const goneLimit = strict ? 6 : 5;
 
-  const warn = useCallback((reason: string) => {
+  const warn = useCallback((reason: string, code: ProctorCode = "other") => {
     if (terminated.current || Date.now() < quietUntil) return;
     const now = Date.now();
     if (now - lastWarn.current < cooldown) return;
     lastWarn.current = now;
     count.current += 1;
-    setWarnings((list) => list.concat({ at: now, reason }));
+    setWarnings((list) => list.concat({ at: now, reason, code }));
     setNotice(reason);
-    if (count.current >= MAX_WARNINGS) {
+    if (count.current >= maxWarnings) {
       terminated.current = true;
       terminate.current();
     }
-  }, [cooldown]);
+  }, [cooldown, maxWarnings]);
 
   // Page-level rules: no switching tabs or windows, no leaving fullscreen.
   useEffect(() => {
     if (!active) return;
     let blurTimer = 0;
-    const onHidden = () => { if (document.hidden) warn("You switched to another tab or window."); };
-    const onBlur = () => { blurTimer = window.setTimeout(() => { if (!document.hidden && !document.hasFocus()) warn("You left the quiz window."); }, 900); };
+    const onHidden = () => { if (document.hidden) warn("You switched to another tab or window.", "tab_switch"); };
+    const onBlur = () => { blurTimer = window.setTimeout(() => { if (!document.hidden && !document.hasFocus()) warn(`You left the ${label} window.`, "window_blur"); }, 900); };
     const onFocus = () => window.clearTimeout(blurTimer);
-    const onFullscreen = () => { if (!document.fullscreenElement) warn("You exited full screen."); };
+    const onFullscreen = () => { if (!document.fullscreenElement) warn("You exited full screen.", "fullscreen_exit"); };
     document.addEventListener("visibilitychange", onHidden);
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
@@ -76,7 +98,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("fullscreenchange", onFullscreen);
     };
-  }, [active, warn]);
+  }, [active, warn, label]);
 
   // Camera rules, checked on this device only. Nothing is uploaded or recorded by the checks.
   useEffect(() => {
@@ -109,7 +131,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
         const result = face.detectForVideo(video, ts);
         const faces = result.faceLandmarks;
         crowdHits = faces.length > 1 ? crowdHits + 1 : 0;
-        if (crowdHits >= 2) { crowdHits = 0; warn("More than one person is visible."); }
+        if (crowdHits >= 2) { crowdHits = 0; warn("More than one person is visible.", "multiple_faces"); }
 
         if (!faces.length) { goneTicks += 1; awayTicks = 0; }
         else {
@@ -125,12 +147,12 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
           const away = yaw > YAW_LIMIT || side > GAZE_SIDE_LIMIT || up > GAZE_UP_LIMIT;
           awayTicks = away ? awayTicks + 1 : 0;
         }
-        if (goneTicks >= goneLimit) { goneTicks = 0; warn("Your face is not visible to the camera."); }
-        if (awayTicks >= awayLimit) { awayTicks = 0; warn("You looked away from the screen."); }
+        if (goneTicks >= goneLimit) { goneTicks = 0; warn("Your face is not visible to the camera.", "no_face"); }
+        if (awayTicks >= awayLimit) { awayTicks = 0; warn("You looked away from the screen.", "looking_away"); }
 
         if (!strict || round % 2 === 0) {
           phoneHits = objects.detectForVideo(video, ts + 1).detections.length ? phoneHits + 1 : 0;
-          if (phoneHits >= 2) { phoneHits = 0; warn("A mobile phone was detected."); }
+          if (phoneHits >= 2) { phoneHits = 0; warn("A mobile phone was detected.", "phone"); }
         }
       } catch {
         /* a skipped frame is fine */
@@ -149,5 +171,11 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     };
   }, [active, videoRef, warn, tickMs, awayLimit, goneLimit, strict]);
 
-  return { warn, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, MAX_WARNINGS - warnings.length) };
+  /** Clears warnings for a new attempt (the interview room can be reused). */
+  const reset = useCallback(() => {
+    count.current = 0; lastWarn.current = 0; terminated.current = false;
+    setWarnings([]); setNotice("");
+  }, []);
+
+  return { warn, reset, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, maxWarnings - warnings.length), maxWarnings };
 }

@@ -7,6 +7,8 @@ import { useIsClient, useSession } from "@/hooks/useSession";
 import { getInterview, type TranscriptTurn } from "@/services/api";
 import { formatInterviewTime, InterviewReportPanel } from "./InterviewReportPanel";
 import type { AttireResult, InterviewReport } from "./interviewProtocol";
+import type { ProctorCode } from "@/features/questionnaire/useProctor";
+import { ProctorSummary } from "./proctoring/ProctorPanels";
 
 interface SavedInterview {
   id: string;
@@ -15,6 +17,7 @@ interface SavedInterview {
   report: InterviewReport | null;
   transcript: TranscriptTurn[];
   attire: (Omit<AttireResult, "garments"> & { garment_hex: string[] }) | null;
+  proctoring?: { events: { at_ms: number; code: ProctorCode; reason: string }[]; terminated: boolean } | null;
 }
 
 export function SavedReport() {
@@ -39,6 +42,7 @@ export function SavedReport() {
       {data && <>
         <h1 className="mb-1 font-display text-5xl">{data.role}</h1>
         <p className="mb-6 text-sm text-mute">{new Date(data.started_at).toLocaleString()}</p>
+        {data.proctoring && <ProctorSummary warnings={data.proctoring.events} terminated={data.proctoring.terminated} />}
         {data.report ? <InterviewReportPanel report={data.report} attire={data.attire ? { ...data.attire, garments: data.attire.garment_hex } : undefined} /> :
           <p className="text-mute">This interview ended before a report was made.</p>}
         {data.transcript.length > 0 && <section className="mt-6 rounded-2xl border border-line bg-card p-5">
