@@ -175,7 +175,7 @@ export class PdfDocument {
   }
 
   download(filename: string) {
-    const url = URL.createObjectURL(new Blob([this.bytes()], { type: "application/pdf" }));
+    const url = URL.createObjectURL(new Blob([this.bytes().buffer as ArrayBuffer], { type: "application/pdf" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = filename;
