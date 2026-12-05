@@ -4,7 +4,11 @@ import type { FaceLandmarker, ObjectDetector } from "@mediapipe/tasks-vision";
 const LOCAL_WASM = "/mediapipe/wasm";
 const CDN_WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm";
 const FACE_MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
-const OBJECT_MODEL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite";
+// EfficientDet-Lite2 (448 px input) finds small, hand-held phones far better than Lite0 (320 px). Lite0 is the fallback.
+const OBJECT_MODEL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite2/float16/1/efficientdet_lite2.tflite";
+const OBJECT_MODEL_SMALL = "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite";
+/** Zoomed crops checked in turn (x, y, w, h as fractions of the frame): a phone held at the side or in front of the face looks bigger. */
+const CROPS: [number, number, number, number][] = [[0, 0, 0.6, 1], [0.4, 0, 0.6, 1], [0.2, 0.15, 0.6, 0.85]];
 
 export const MAX_WARNINGS = 3;
 
@@ -65,6 +69,10 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
   const [notice, setNotice] = useState("");
   const [visionReady, setVisionReady] = useState(false);
   const [visionError, setVisionError] = useState("");
+  // Add ?debug=proctor to the URL to see the live phone score (for testing the camera rules).
+  const [debug, setDebug] = useState("");
+  const debugRef = useRef(false);
+  useEffect(() => { debugRef.current = new URLSearchParams(window.location.search).get("debug") === "proctor"; }, []);
   const lastWarn = useRef(0);
   const count = useRef(0);
   const terminated = useRef(false);
@@ -124,6 +132,10 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     let timer = 0;
     let face: FaceLandmarker | undefined;
     let objects: ObjectDetector | undefined;
+    let crop: HTMLCanvasElement | undefined;
+    let objectFailures = 0;
+    let cpuFallback: (() => Promise<void>) | undefined;
+    let cropIndex = 0;
     let goneTicks = 0, awayTicks = 0, crowdHits = 0, bookHits = 0, laptopHits = 0, farTicks = 0;
     // Phone evidence that builds up over checks (decays by half each check), so one clear frame or a few weak ones are enough.
     let phoneEvidence = 0;
@@ -137,35 +149,72 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
       face = await vision.FaceLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: FACE_MODEL, delegate: "CPU" }, runningMode: "VIDEO", numFaces: 2, outputFaceBlendshapes: true,
       });
-      objects = await vision.ObjectDetector.createFromOptions(fileset, {
-        // Low threshold + evidence over time: a phone held in a hand is often scored only 0.25-0.4 per frame.
-        // "remote" is included because the COCO model often labels a phone held up to the camera as a remote.
-        baseOptions: { modelAssetPath: OBJECT_MODEL, delegate: "CPU" }, runningMode: "VIDEO", scoreThreshold: 0.22, maxResults: 8,
+      // Low threshold + evidence over time: a phone held in a hand is often scored only 0.2-0.4 per frame.
+      // "remote" is included because the COCO model often labels a phone held up to the camera as a remote.
+      // IMAGE mode, so the full frame and a zoomed crop can both be checked in one tick.
+      const objectOptions = (model: string, delegate: "GPU" | "CPU") => ({
+        baseOptions: { modelAssetPath: model, delegate }, runningMode: "IMAGE" as const, scoreThreshold: 0.15, maxResults: 10,
         categoryAllowlist: extra ? ["cell phone", "remote", "book", "laptop"] : ["cell phone", "remote"],
       });
+      // Big model on the GPU; on CPU the small model (the big one is too slow there). Face checks still run if all fail.
+      for (const [model, delegate] of [[OBJECT_MODEL, "GPU"], [OBJECT_MODEL_SMALL, "CPU"]] as const) {
+        try { objects = await vision.ObjectDetector.createFromOptions(fileset, objectOptions(model, delegate)); break; } catch { /* try the next one */ }
+      }
+      cpuFallback = async () => {
+        objects?.close();
+        objects = undefined;
+        try { objects = await vision.ObjectDetector.createFromOptions(fileset, objectOptions(OBJECT_MODEL_SMALL, "CPU")); } catch { /* face checks only */ }
+      };
+      crop = document.createElement("canvas");
+      crop.width = 448; crop.height = 448;
+    }
+
+    /** Highest score per label in one image. */
+    function scan(source: HTMLVideoElement | HTMLCanvasElement, best: Record<string, number>) {
+      if (!objects) return;
+      for (const d of objects.detect(source).detections) {
+        const top = d.categories?.[0];
+        if (top?.categoryName) best[top.categoryName] = Math.max(best[top.categoryName] ?? 0, top.score);
+      }
     }
 
     function tick() {
       const video = videoRef.current;
-      if (stopped || !video || video.readyState < 2 || !face || !objects) return;
+      if (stopped || !video || video.readyState < 2 || !face) return;
       const ts = performance.now();
       try {
         // Objects first, so a phone is reported even when holding it up also hides the face or turns the head.
+        // Each tick: the whole frame plus one zoomed crop (left, right, centre in turn).
         const best: Record<string, number> = {};
-        for (const d of objects.detectForVideo(video, ts).detections) {
-          const top = d.categories?.[0];
-          if (top?.categoryName) best[top.categoryName] = Math.max(best[top.categoryName] ?? 0, top.score);
+        if (objects) {
+          try {
+            scan(video, best);
+            const ctx = crop?.getContext("2d");
+            const vw = video.videoWidth, vh = video.videoHeight;
+            if (crop && ctx && vw && vh) {
+              const [cx, cy, cw, ch] = CROPS[cropIndex++ % CROPS.length];
+              ctx.drawImage(video, cx * vw, cy * vh, cw * vw, ch * vh, 0, 0, crop.width, crop.height);
+              scan(crop, best);
+            }
+            objectFailures = 0;
+          } catch {
+            // Some GPUs load the model but fail on every frame: switch to the CPU model after 3 failures in a row.
+            objectFailures += 1;
+            if (objectFailures === 3 && cpuFallback) { const run = cpuFallback; cpuFallback = undefined; void run(); }
+          }
         }
         const phoneNow = Math.max(best["cell phone"] ?? 0, (best.remote ?? 0) * 0.8);
-        phoneEvidence = Math.min(1.5, phoneEvidence * 0.5 + phoneNow);
+        // Decays slowly (crops rotate, so a phone at one side is seen every few ticks); one clear frame (>= 0.45) is enough.
+        phoneEvidence = Math.min(1.5, phoneEvidence * 0.65 + phoneNow);
+        if (debugRef.current) setDebug(`phone ${phoneNow.toFixed(2)} · evidence ${phoneEvidence.toFixed(2)} · model ${objects ? "on" : "off"}`);
         bookHits = (best.book ?? 0) >= 0.35 ? bookHits + 1 : 0;
         laptopHits = (best.laptop ?? 0) >= 0.35 ? laptopHits + 1 : 0;
         // Evidence is kept if the warning is blocked by the cooldown, so it fires as soon as the cooldown ends.
-        if (phoneEvidence >= 0.55 && warn("A mobile phone was detected.", "phone")) phoneEvidence = 0;
+        if (phoneEvidence >= 0.45 && warn("A mobile phone was detected.", "phone")) phoneEvidence = 0;
         if (bookHits >= 2 && warn("A book or notes were detected.", "book")) bookHits = 0;
         if (laptopHits >= 2 && warn("Another laptop or screen was detected.", "second_device")) laptopHits = 0;
 
-        const result = face.detectForVideo(video, ts + 1);
+        const result = face.detectForVideo(video, ts);
         const faces = result.faceLandmarks;
         crowdHits = faces.length > 1 ? crowdHits + 1 : 0;
         if (crowdHits >= 2) { crowdHits = 0; warn("More than one person is visible.", "multiple_faces"); }
@@ -222,5 +271,5 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     setWarnings([]); setStrikes(0); setNotice("");
   }, []);
 
-  return { warn, reset, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, maxWarnings - strikes), maxWarnings, strikes };
+  return { debug, warn, reset, warnings, notice, clearNotice: () => setNotice(""), visionReady, visionError, remaining: Math.max(0, maxWarnings - strikes), maxWarnings, strikes };
 }

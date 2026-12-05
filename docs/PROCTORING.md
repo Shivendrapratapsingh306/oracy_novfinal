@@ -26,7 +26,7 @@ that is saved with the report.
 | Face too far | face narrower than 12% of the frame for about 5 s | `face_far` |
 | Typing | 8 key presses within 10 s (nothing needs typing in the interview) | `typing` |
 | Copy / cut / paste | clipboard events (blocked and warned) | `copy_paste` |
-| Mobile phone | MediaPipe ObjectDetector (EfficientDet-Lite0, COCO "cell phone", plus "remote" × 0.8 because a phone held up is often labelled remote), threshold 0.22, checked every tick before the face rules. Evidence builds up: `e = 0.5·e + score`, warning at e ≥ 0.55 (one clear frame or 2–3 weak ones). It is kept through the cooldown after another warning, so it is never lost | `phone` |
+| Mobile phone | MediaPipe ObjectDetector, **EfficientDet-Lite2** (448 px) on the GPU (Lite0 on CPU as fallback), COCO "cell phone" + "remote" × 0.8, threshold 0.15. Each tick checks the whole frame **and one zoomed crop** (left / right / centre in turn) so a hand-held phone looks bigger. Evidence `e = 0.65·e + score`, warning at e ≥ 0.45; kept through the cooldown of another warning. Add `?debug=proctor` to the page URL to see the live phone score | `phone` |
 | Another voice | microphone pitch (autocorrelation) more than 40% away from the voice-check pitch, twice in a row; paused while Maya speaks | `other_voice` |
 | Camera off | camera track stops | `camera_off` |
 | Second screen plugged in | `screen` change event | `second_screen` |

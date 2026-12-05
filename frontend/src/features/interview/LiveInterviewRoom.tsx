@@ -437,6 +437,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
       )}
       {live && lockdown.blocked && <p role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-2 text-sm text-white shadow-lift">{lockdown.blocked}</p>}
       {live && proctor.visionError && <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{proctor.visionError}</p>}
+      {live && proctor.debug && <p className="mb-4 font-mono text-xs text-mute">{proctor.debug}</p>}
       {live && !lockdown.fullscreen && (
         <div role="dialog" aria-modal="true" aria-label="Return to full screen" className="fixed inset-0 z-[60] grid place-items-center bg-ink/95 p-6 text-center text-white">
           <div className="max-w-md">

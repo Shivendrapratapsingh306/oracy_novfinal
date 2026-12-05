@@ -201,6 +201,7 @@ export function QuizRoom({ quiz: fixedQuiz, adaptive, onExit, stream, strict = f
         {!proctor.visionReady && !proctor.visionError && <span className="text-xs text-mute">Loading camera checks…</span>}
       </div>
       {proctor.visionError && <div className="mb-3"><Notice tone="info">{proctor.visionError}</Notice></div>}
+      {proctor.debug && <p className="mb-3 font-mono text-xs text-mute">{proctor.debug}</p>}
       {proctor.notice && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-sm text-bad">
           <span><strong>Warning {proctor.warnings.length}/{MAX_WARNINGS}:</strong> {proctor.notice} {proctor.remaining} left before the quiz ends.</span>
