@@ -21,16 +21,16 @@ export const TESTIMONIALS: Testimonial[] = [
   {
     image: "/testimonials/shivendra-pratap-singh.webp",
     name: "Shivendra Pratap Singh",
-    feedback: "", // paste Shivendra's exact feedback here
+    feedback: "I used to get nervous while answering interview questions. Practising regularly helped me structure my thoughts, communicate clearly, and become more comfortable speaking."
   },
   {
     image: "/testimonials/sanvi-jain.webp",
     name: "Sanvi Jain",
-    feedback: "", // paste Sanvi's exact feedback here
+    feedback: "The mock interviews helped me identify gaps in my technical knowledge and improve how I explain my answers. I feel much more confident facing coding interviews now."
   },
   {
     image: "/testimonials/shivansh-tiwari.webp",
     name: "Shivansh Tiwari",
-    feedback: "", // paste Shivansh's exact feedback here
+    feedback: "What I liked most was getting feedback after every practice session. It helped me notice my speaking habits, improve my responses, and track my interview preparation progress."
   },
 ];
