@@ -173,10 +173,10 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 /** Random questions: different topic each time, first one medium. */
-export function pickTechnical(count = 8): TechQuestion[] {
-  const pool = shuffle(TECH_BANK);
+export function pickTechnical(count = 8, topics?: TechTopic[]): TechQuestion[] {
+  const pool = shuffle(topics?.length ? TECH_BANK.filter((item) => topics.includes(item.topic)) : TECH_BANK);
   const picked: TechQuestion[] = [];
-  const first = pool.findIndex((item) => item.level === "medium");
+  const first = Math.max(0, pool.findIndex((item) => item.level === "medium"));
   picked.push(...pool.splice(first, 1));
   while (picked.length < count && pool.length) {
     const last = picked[picked.length - 1].topic;

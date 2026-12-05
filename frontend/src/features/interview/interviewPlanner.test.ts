@@ -49,6 +49,31 @@ describe("personalised interview planner", () => {
     expect(weak[weak.length - 1].level).toBe("easy");
   });
 
+  it("asks only the selected role's topics", () => {
+    const cases: [string, string[]][] = [
+      ["Frontend Developer", ["Web Development"]],
+      ["DevOps Engineer", ["Cloud & DevOps", "Operating Systems", "Computer Networks"]],
+      ["Machine Learning Engineer", ["Machine Learning", "Python"]],
+      ["Java Developer", ["Java & DSA", "DBMS & SQL"]],
+    ];
+    for (const [role, topics] of cases) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const asks = run(new InterviewPlanner({ type: "technical", role, resume: { ...resume, questions: [] } }), () => 60);
+        const tech = asks.filter((a) => a.kind === "technical");
+        expect(tech.length).toBe(8);
+        expect(tech.every((a) => topics.includes(a.topic))).toBe(true);
+        expect(new Set(asks.map((a) => a.q)).size).toBe(asks.length);
+      }
+    }
+  });
+
+  it("drops resume skill questions that do not fit the role", () => {
+    const javaQ = { q: "Explain the JVM memory model.", topic: "Java", ideal: "heap stack metaspace garbage collection" };
+    const asks = run(new InterviewPlanner({ type: "technical", role: "Frontend Developer", resume: { ...resume, questions: [javaQ, ...resume.questions] } }), () => 60);
+    expect(asks.some((a) => a.q === javaQ.q)).toBe(false);
+    expect(asks.some((a) => a.q.includes("React app"))).toBe(true);
+  });
+
   it("shortens project lines into a title", () => {
     expect(projectTitle("• Oracy – AI interview coach built with Next.js")).toBe("Oracy");
   });

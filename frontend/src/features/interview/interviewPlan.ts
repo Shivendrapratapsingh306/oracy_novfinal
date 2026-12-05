@@ -27,20 +27,53 @@ function behavioural(role: string, count: number): Ask[] {
     .map((item) => ({ q: item.q, kind: "behavioural" as const, topic: "Behavioural", hint: item.tip }));
 }
 
-function technical(count: number, extra: RoleQuestion[] = []): Ask[] {
-  const own: Ask[] = shuffle(extra.filter((item) => item.q && item.ideal)).slice(0, count)
+/* ---------------- Role -> technical topics ----------------
+ * When a role is picked, ONLY that role's topics are asked (a Frontend Developer is never asked OS or DBMS).
+ * Known roles use this table; any other role is matched by keywords; with no match, all topics are used. */
+export const ROLE_TOPICS: Record<string, TechTopic[]> = {
+  "data analyst": ["DBMS & SQL", "Python", "Machine Learning"],
+  "python developer": ["Python", "DBMS & SQL", "Web Development"],
+  "software developer": ["Java & DSA", "DBMS & SQL", "Operating Systems", "Computer Networks"],
+  "software engineer": ["Java & DSA", "DBMS & SQL", "Operating Systems", "Computer Networks"],
+  "machine learning engineer": ["Machine Learning", "Python"],
+  "frontend developer": ["Web Development"],
+  "frontend engineer": ["Web Development"],
+  "java developer": ["Java & DSA", "DBMS & SQL"],
+  "backend developer": ["DBMS & SQL", "Web Development", "Computer Networks", "Operating Systems"],
+  "backend engineer": ["DBMS & SQL", "Web Development", "Computer Networks", "Operating Systems"],
+  "full stack developer": ["Web Development", "DBMS & SQL"],
+  "data scientist": ["Machine Learning", "Python", "DBMS & SQL"],
+  "devops engineer": ["Cloud & DevOps", "Operating Systems", "Computer Networks"],
+};
+
+export function roleTopics(role: string): TechTopic[] {
+  const key = role.trim().toLowerCase();
+  if (ROLE_TOPICS[key]) return ROLE_TOPICS[key];
+  const fromWords = Array.from(new Set(subjectsFor([role]).map((s) => SUBJECT_TO_TOPIC[s]).filter((t): t is TechTopic => Boolean(t))));
+  return fromWords.length ? fromWords : TECH_TOPICS.slice();
+}
+
+/** A resume skill question is kept only when its skill belongs to the role's topics. */
+function fitsRole(item: RoleQuestion, topics: TechTopic[]): boolean {
+  const mapped = subjectsFor([item.topic, item.q]).map((s) => SUBJECT_TO_TOPIC[s]).filter(Boolean) as TechTopic[];
+  return mapped.some((t) => topics.includes(t));
+}
+
+function technical(count: number, extra: RoleQuestion[] = [], role = ""): Ask[] {
+  const topics = roleTopics(role);
+  const own: Ask[] = shuffle(extra.filter((item) => item.q && item.ideal && fitsRole(item, topics))).slice(0, count)
     .map((item) => ({ q: item.q, kind: "technical" as const, topic: item.topic || "Role skills", level: "medium", hint: "Be specific: explain the idea, then an example from your own work.", ideal: item.ideal }));
   if (own.length >= count) return own;
   const seen = new Set(own.map((item) => item.q));
-  const filler = pickTechnical(count + own.length).filter((item) => !seen.has(item.q)).slice(0, count - own.length);
+  const filler = pickTechnical(count + own.length, topics).filter((item) => !seen.has(item.q)).slice(0, count - own.length);
   return own.concat(filler.map((item) => ({ q: item.q, kind: "technical" as const, topic: item.topic, level: item.level, hint: item.hint, ideal: item.ideal })));
 }
 
 /** 10 shuffled questions by default. Mixed alternates technical and behavioural so neither comes twice in a row. */
 export function buildAsks(type: InterviewType, role: string, count = 10, extra: RoleQuestion[] = []): Ask[] {
-  if (type === "technical") return technical(count, extra);
+  if (type === "technical") return technical(count, extra, role);
   if (type === "behavioural") return behavioural(role, count);
-  const tech = technical(Math.ceil(count / 2), extra);
+  const tech = technical(Math.ceil(count / 2), extra, role);
   const soft = behavioural(role, Math.floor(count / 2));
   const order = Math.random() < 0.5;
   const result: Ask[] = [];
@@ -102,6 +135,7 @@ export class InterviewPlanner {
   private slots: ("intro" | "project" | "technical" | "behavioural" | "closing")[];
   private random: () => number;
   private weights: Record<TechTopic, number>;
+  private topics: TechTopic[];
   private level: number = 1; // index into LEVELS, starts at medium
   private sameTopicRun = 0;
   /** The last technical question and its score; in a mixed interview a behavioural question sits in between. */
@@ -115,7 +149,8 @@ export class InterviewPlanner {
     this.random = options.random ?? Math.random;
     this.total = options.count ?? 10;
     this.weights = topicWeights(options.role, options.resume);
-    this.skillQuestions = (options.resume?.questions ?? []).filter((item) => item.q && item.ideal).slice(0, 3);
+    this.topics = roleTopics(options.role);
+    this.skillQuestions = (options.resume?.questions ?? []).filter((item) => item.q && item.ideal && fitsRole(item, this.topics)).slice(0, 3);
     // "Why this role?" is kept for the closing question, so it is not asked twice.
     // A resume project question replaces the generic "project you are proud of" one.
     const project = (options.resume?.projects?.length ?? 0) > 0;
@@ -237,21 +272,24 @@ export class InterviewPlanner {
     return this.push({ q: item.q, say: `${lead} ${item.q}`, kind: "technical", topic: item.topic, level: item.level, hint: item.hint, ideal: item.ideal });
   }
 
-  /** Weighted random topic (resume and role topics are much more likely), never the same as the last one. */
+  /** Weighted random topic, only from the role's topics; not the same as the last one unless the role has just one. */
   private pickTopic(avoid: TechTopic | null): TechTopic {
-    const open = TECH_TOPICS.filter((t) => t !== avoid && TECH_BANK.some((q) => q.topic === t && !this.used(q.q)));
+    const left = this.topics.filter((t) => TECH_BANK.some((q) => q.topic === t && !this.used(q.q)));
+    const others = left.filter((t) => t !== avoid);
+    const open = others.length ? others : left.length ? left : this.topics;
     const asked = (t: TechTopic) => this.asked.filter((a) => a.topic === t).length;
     const weights = open.map((t) => this.weights[t] / (1 + asked(t)));
     let r = this.random() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < open.length; i++) { r -= weights[i]; if (r <= 0) return open[i]; }
-    return open[open.length - 1] ?? TECH_TOPICS[0];
+    return open[open.length - 1] ?? this.topics[0];
   }
 
   private bankQuestion(topic: TechTopic, level: Level) {
     const pool = TECH_BANK.filter((q) => q.topic === topic && !this.used(q.q));
     const exact = pool.filter((q) => q.level === level);
     const near = exact.length ? exact : pool.filter((q) => Math.abs(LEVELS.indexOf(q.level) - LEVELS.indexOf(level)) === 1);
-    const choices = near.length ? near : pool.length ? pool : TECH_BANK.filter((q) => !this.used(q.q));
+    const choices = near.length ? near : pool.length ? pool
+      : TECH_BANK.filter((q) => this.topics.includes(q.topic) && !this.used(q.q)).concat(TECH_BANK.filter((q) => this.topics.includes(q.topic)));
     return choices[Math.floor(this.random() * choices.length)];
   }
 }

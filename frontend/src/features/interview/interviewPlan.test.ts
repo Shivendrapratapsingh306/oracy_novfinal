@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAsks } from "./interviewPlan";
+import { buildAsks, roleTopics } from "./interviewPlan";
 
 describe("interview plan", () => {
   it("builds 10 unique shuffled questions for each type", () => {
@@ -14,5 +14,11 @@ describe("interview plan", () => {
         asks.slice(1).forEach((a, i) => expect(a.kind).not.toBe(asks[i].kind));
       }
     }
+  });
+
+  it("uses only the role's topics in the question list", () => {
+    const asks = buildAsks("technical", "Frontend Developer");
+    expect(asks.every((a) => a.topic === "Web Development")).toBe(true);
+    expect(roleTopics("Python Developer").includes("Operating Systems")).toBe(false);
   });
 });

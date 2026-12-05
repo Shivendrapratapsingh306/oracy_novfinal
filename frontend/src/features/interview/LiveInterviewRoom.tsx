@@ -498,7 +498,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-mute">10 personalised questions like a real interview: an introduction, your resume project and skills, topics picked from your resume and role, and each next question gets harder or easier based on how your last answer scored. Every answer is marked by our NLP model.</p>
+                  <p className="mt-2 text-xs text-mute">10 personalised questions like a real interview: an introduction, your resume project, and technical questions only from the topics of the role you picked; each next question gets harder or easier based on how your last answer scored. Every answer is marked by our NLP model.</p>
                 </fieldset>
                 <label className="my-4 flex items-start gap-3 text-sm text-ink/80">
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />

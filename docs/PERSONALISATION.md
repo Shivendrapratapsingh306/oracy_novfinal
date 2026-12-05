@@ -37,7 +37,8 @@ The interview is built like a real one:
 1. A greeting with the candidate's first name, then "Tell me about yourself".
 2. A project deep-dive: the first project line from the resume becomes "Walk me through *Oracy*…".
 3. Resume skill questions, introduced with "Your resume mentions React…".
-4. **Topic choice** is a weighted random pick. A topic from a resume skill has weight 3, from a role keyword 2, from a missing skill 1.5, and any other topic 0.5.
+4. **Only the selected role's topics are asked** (`ROLE_TOPICS` / `roleTopics()` in `interviewPlan.ts`): e.g. Frontend Developer → Web Development only; DevOps Engineer → Cloud & DevOps, OS, Networks; Java Developer → Java & DSA, DBMS. A role not in the table is matched by keywords; with no match, all topics are used. Resume skill questions that don't fit the role are dropped.
+   Within those topics, the **topic choice** is a weighted random pick. A topic from a resume skill has weight 3, from a role keyword 2, from a missing skill 1.5, and any other topic 0.5.
 5. **Adaptive difficulty**: the NLP score (0–100) of the last technical answer decides the next question.
    - ≥ 75: a harder question on the same topic ("Good answer. Let's go a bit deeper on DBMS & SQL").
    - < 45: an easier question on the same topic ("That's okay. Let's take a simpler one…").
