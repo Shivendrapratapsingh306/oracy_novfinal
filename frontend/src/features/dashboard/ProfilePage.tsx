@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { deleteResumeFile, loadResumeFile, openFile, saveResumeFile } from "@/lib/resumeStore";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/dashboard/Icon";
 import { Avatar, Card, CardHeader, Notice, PageHeader, ProgressBar, TextAreaField } from "@/components/dashboard/ui";
@@ -27,6 +28,14 @@ export function ProfilePage() {
   const [status, setStatus] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const resumeInput = useRef<HTMLInputElement>(null);
+  // The resume file itself, kept in this browser (IndexedDB) so it can be viewed again.
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+  const fileKey = `resume:${session.email}`;
+  useEffect(() => {
+    let alive = true;
+    void loadResumeFile(fileKey).then((file) => { if (alive && file) setResumeFile(file); });
+    return () => { alive = false; };
+  }, [fileKey]);
 
   const completion = profileCompletion(data);
 
@@ -67,7 +76,7 @@ export function ProfilePage() {
     if (!file) return;
     const err = validateResumeFile(file, MAX_RESUME_MB);
     setErrors((x) => ({ ...x, resume: err }));
-    if (!err) setResume({ name: file.name, size: file.size });
+    if (!err) { setResume({ name: file.name, size: file.size }); setResumeFile(file); }
   }
 
   function onSubmit(e: FormEvent) {
@@ -87,6 +96,8 @@ export function ProfilePage() {
       setStatus({ tone: "bad", text: "Please fix the highlighted fields." });
       return;
     }
+    if (resumeFile && resume.name) void saveResumeFile(fileKey, resumeFile);
+    else if (!resume.name) void deleteResumeFile(fileKey);
     const persisted = update((d) => ({
       ...d,
       profile: { ...d.profile, name: name.trim(), college: college.trim(), degree: degree.trim(), gradYear: gradYear.trim(), photo, resumeName: resume.name, resumeSize: resume.size },
@@ -150,11 +161,16 @@ export function ProfilePage() {
               <div className="min-w-0 flex-1 text-sm">
                 {resume.name ? <><p className="truncate font-medium text-ink">{resume.name}</p><p className="text-sub">{(resume.size / 1024).toFixed(0)} KB · selected</p></> : <p className="text-sub">No resume selected.</p>}
               </div>
+              {resume.name && resumeFile && <Button type="button" className="px-5 py-2.5" onClick={() => openFile(resumeFile)}>View</Button>}
               <Button type="button" variant="outline" className="px-5 py-2.5" onClick={() => resumeInput.current?.click()}>{resume.name ? "Replace" : "Choose file"}</Button>
-              {resume.name && <Button type="button" variant="ghost" className="px-3 py-2.5" onClick={() => setResume({ name: "", size: 0 })}>Remove</Button>}
+              {resume.name && <Button type="button" variant="ghost" className="px-3 py-2.5" onClick={() => { setResume({ name: "", size: 0 }); setResumeFile(null); }}>Remove</Button>}
             </div>
             {errors.resume && <p role="alert" className="mt-2 text-sm text-bad">{errors.resume}</p>}
-            <p className="mt-3 text-xs text-sub">Only the file name and size are remembered. The file is not uploaded anywhere, because resume analysis isn’t built yet.</p>
+            <p className="mt-3 text-xs text-sub">
+              {resume.name && !resumeFile
+                ? "This resume was added before files were kept. Choose it again with Replace to be able to view it."
+                : "Your resume is kept in this browser only (not uploaded) so you can view it any time. Press Save profile to keep changes."}
+            </p>
           </Card>
 
           <div className="flex flex-wrap items-center gap-4">
