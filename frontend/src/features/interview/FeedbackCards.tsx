@@ -25,7 +25,8 @@ export function FeedbackCards({ items }: { items: FeedbackItem[] }) {
   return (
     <section aria-labelledby="feedback-title" className="mt-6">
       <h2 id="feedback-title" className="font-display text-2xl">Instant feedback</h2>
-      {aiOff && <p className="mt-2 rounded-xl border border-line bg-card p-4 text-sm text-ink/75">AI feedback is not available right now, so answers are not scored. Pace, posture and the other signals still work. {items[0].result?.reason}</p>}
+      <p className="mt-1 text-xs uppercase tracking-wide text-mute">Marked by the NLP model: TF-IDF similarity, key-term coverage and a trained regression</p>
+      {aiOff && <p className="mt-2 rounded-xl border border-line bg-card p-4 text-sm text-ink/75">Answers could not be scored right now. Pace, posture and the other signals still work. {items[0].result?.reason}</p>}
       <ol className="mt-4 space-y-4">
         {items.filter((item) => item.status !== "off").map(({ id, ask, status, result }) => (
           <li key={id} className="rounded-2xl border border-line bg-card p-5 text-sm">

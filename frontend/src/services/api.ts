@@ -140,6 +140,8 @@ export async function saveInterviewTranscript(id: string, turns: TranscriptTurn[
 
 export interface AnswerEvaluation {
   available: boolean;
+  /** "nlp" = marked by the browser NLP model (features/interview/nlp). */
+  source?: "nlp" | "llm";
   reason?: string;
   score?: number;
   verdict?: "Strong" | "Good" | "Needs improvement" | "Weak";

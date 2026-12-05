@@ -1,25 +1,12 @@
 import { getQuestionsForRole } from "./interviewQuestions";
 import { pickTechnical } from "./technicalBank";
 import type { RoleQuestion } from "@/services/api";
+import { BEHAVIOURAL, STAR_HINT } from "./behaviouralBank";
 
 export type InterviewType = "technical" | "behavioural" | "mixed";
 
 /** One question Maya will ask. `hint` and `ideal` are shown on request. */
 export interface Ask { q: string; kind: "technical" | "behavioural"; topic: string; level?: string; hint?: string; ideal?: string }
-
-const BEHAVIOURAL = [
-  "Tell me about a time you disagreed with a teammate. How did you handle it and what was the outcome?",
-  "Describe a project you are proud of. What was your specific contribution and result?",
-  "Tell me about a time you failed or made a serious mistake. What did you learn?",
-  "Describe a situation where you had a tight deadline. How did you prioritise?",
-  "Tell me about a time you had to learn something new very quickly.",
-  "Give an example of when you took initiative without being asked.",
-  "Describe a time you received critical feedback. What did you do with it?",
-  "Tell me about a time you helped a struggling teammate.",
-  "Describe a decision you made with incomplete information.",
-  "Tell me about a time you had to explain something complex to a non-technical person.",
-];
-const STAR_HINT = "Use STAR: Situation, Task, Action, Result. Finish with a measurable result and what you learned.";
 
 function shuffle<T>(items: T[]): T[] {
   const copy = items.slice();
@@ -47,8 +34,8 @@ function technical(count: number, extra: RoleQuestion[] = []): Ask[] {
   return own.concat(filler.map((item) => ({ q: item.q, kind: "technical" as const, topic: item.topic, level: item.level, hint: item.hint, ideal: item.ideal })));
 }
 
-/** 8 shuffled questions. Mixed alternates technical and behavioural so neither comes twice in a row. */
-export function buildAsks(type: InterviewType, role: string, count = 8, extra: RoleQuestion[] = []): Ask[] {
+/** 10 shuffled questions by default. Mixed alternates technical and behavioural so neither comes twice in a row. */
+export function buildAsks(type: InterviewType, role: string, count = 10, extra: RoleQuestion[] = []): Ask[] {
   if (type === "technical") return technical(count, extra);
   if (type === "behavioural") return behavioural(role, count);
   const tech = technical(Math.ceil(count / 2), extra);

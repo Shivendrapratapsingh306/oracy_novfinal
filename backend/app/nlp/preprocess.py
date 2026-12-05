@@ -44,6 +44,8 @@ def stem(word: str) -> str:
         return word
     for suffix in ("ational", "ization", "ations", "ation", "ments", "ment", "ingly", "ness", "ities", "ity",
                    "ings", "ing", "ies", "ers", "er", "ed", "es", "ly", "s"):
+        if suffix == "s" and word.endswith(("ss", "us", "is")):
+            continue  # process, status, analysis keep their s
         if word.endswith(suffix) and len(word) - len(suffix) >= 3:
             base = word[: -len(suffix)]
             if suffix == "ies":

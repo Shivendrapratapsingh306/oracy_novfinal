@@ -4,11 +4,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { useSession } from "@/hooks/useSession";
-import { evaluateAnswer, saveAttireCheck, saveInterviewTranscript, type ResumeContext, type TranscriptTurn } from "@/services/api";
+import { saveAttireCheck, saveInterviewTranscript, type ResumeContext, type TranscriptTurn } from "@/services/api";
 import { CameraCheck } from "./CameraCheck";
 import { formatInterviewTime as timestamp, InterviewReportPanel } from "./InterviewReportPanel";
 import { FeedbackCards, type FeedbackItem } from "./FeedbackCards";
 import { buildAsks, type Ask, type InterviewType } from "./interviewPlan";
+import { evaluateWithNlp } from "./nlp/evaluateWithNlp";
 import type { AttireResult, VisionFrame } from "./interviewProtocol";
 import { createHintScheduler, pickHint, type Hint } from "./liveHints";
 import { useCamera } from "./useCamera";
@@ -129,6 +130,26 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     setTurns((current) => current.concat({ speaker, text: clean, at_ms: sessionRef.current.elapsed() }));
   }, []);
 
+  /** Marks the answer with the trained NLP model (runs in the browser, no AI service). */
+  const evaluateNow = useCallback((ask: Ask, answer: string) => {
+    const id = Date.now() + Math.random();
+    try {
+      const result = evaluateWithNlp(ask, answer);
+      setFeedback((list) => [{ id, ask, status: "done" as const, result }, ...list]);
+    } catch {
+      setFeedback((list) => [{ id, ask, status: "off" as const, result: { available: false, reason: "The answer could not be scored." } }, ...list]);
+    }
+  }, []);
+
+  // Realtime mode: the candidate's words since the last question are marked when the next question starts or the interview ends.
+  const realtimeAnswer = useRef("");
+  const flushRealtimeAnswer = useCallback(() => {
+    const ask = currentAsk.current;
+    const answer = realtimeAnswer.current.trim();
+    realtimeAnswer.current = "";
+    if (ask && answer.split(/\s+/).length >= 3) evaluateNow(ask, answer);
+  }, [evaluateNow]);
+
   // Interviewer turn-taking drives the analysis: answers are measured only while the candidate has the floor.
   const onInterviewerSpeaking = useCallback((speaking: boolean) => {
     speakingRef.current = speaking;
@@ -141,23 +162,25 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     setCaption(text);
     addTurn("interviewer", text);
     const match = asks.current.find((item) => text.includes(item.q));
+    if (match && match !== currentAsk.current) flushRealtimeAnswer();
     if (match) { currentAsk.current = match; setCurrent(match); setReveal(""); }
     if (isQuestion) {
       questionIndex.current += 1;
       sessionRef.current.question(text);
       if (!speakingRef.current) sessionRef.current.beginAnswer();
     }
-  }, [addTurn]);
+  }, [addTurn, flushRealtimeAnswer]);
 
   const offlineStop = offline.stop;
   const realtimeDisconnect = realtime.disconnect;
   const endInterview = useCallback(() => {
     if (ended.current) return;
     ended.current = true;
+    flushRealtimeAnswer();
     offlineStop();
     realtimeDisconnect();
     sessionRef.current.finish();
-  }, [offlineStop, realtimeDisconnect]);
+  }, [offlineStop, realtimeDisconnect, flushRealtimeAnswer]);
 
   // Live hints, refreshed twice a second.
   useEffect(() => {
@@ -194,23 +217,13 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
     void saveInterviewTranscript(session.sessionId, all, mode).catch(() => undefined);
   }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function evaluateNow(ask: Ask, answer: string) {
-    const id = Date.now() + Math.random();
-    setFeedback((list) => [{ id, ask, status: "loading" as const }, ...list]);
-    try {
-      const result = await evaluateAnswer(sessionRef.current.sessionId, { question: ask.q, answer: answer.slice(0, 4000), kind: ask.kind, topic: ask.topic, reference: ask.ideal });
-      setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: result.available ? "done" as const : "off" as const, result } : item)));
-    } catch {
-      setFeedback((list) => list.map((item) => (item.id === id ? { ...item, status: "off" as const, result: { available: false, reason: "Feedback could not be loaded." } } : item)));
-    }
-  }
-
   async function startInterview() {
     ended.current = false;
     questionIndex.current = -1;
-    asks.current = buildAsks(type, role, 8, resume?.questions);
+    asks.current = buildAsks(type, role, 10, resume?.questions);
     currentAsk.current = undefined;
     pending.current = "";
+    realtimeAnswer.current = "";
     setFeedback([]);
     setCurrent(undefined);
     setReveal("");
@@ -233,7 +246,10 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             if (!final) { setCaption(text); return; }
             onInterviewerText(text, /\?\s*$|\?["”']?\s*$/.test(text.trim()) || /\?/.test(text.slice(-80)));
           },
-          onCandidateText: (text) => addTurn("candidate", text),
+          onCandidateText: (text) => {
+            addTurn("candidate", text);
+            realtimeAnswer.current = `${realtimeAnswer.current} ${text}`;
+          },
           onEnd: endInterview,
           onDrop: () => endInterview(),
         });
@@ -255,7 +271,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
             const ask = currentAsk.current;
             const answer = pending.current;
             pending.current = "";
-            if (ask && answer.split(" ").length >= 3) void evaluateNow(ask, answer);
+            if (ask && answer.split(" ").length >= 3) evaluateNow(ask, answer);
           },
           level: () => sessionRef.current.level(),
           onEnd: endInterview,
@@ -360,7 +376,7 @@ export function LiveInterviewRoom({ role, resume, onExit }: { role: string; resu
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-xs text-mute">8 shuffled questions. Technical covers OS, networks, databases, DSA and system design.</p>
+                  <p className="mt-2 text-xs text-mute">10 shuffled questions, each marked out of 10 by our NLP model. Technical covers OS, networks, databases, DSA and system design.</p>
                 </fieldset>
                 <label className="my-4 flex items-start gap-3 text-sm text-ink/80">
                   <input type="checkbox" className="mt-1 accent-cobalt" checked={aiCoaching} onChange={(event) => setAiCoaching(event.target.checked)} />
