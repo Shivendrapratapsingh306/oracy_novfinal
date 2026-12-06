@@ -42,3 +42,34 @@ export function phoneLike(): boolean {
 export function lightweightMode(): boolean {
   return phoneLike() || lowPowerDevice() || (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 }
+
+/**
+ * Measures real smoothness for ~2.5 s: if frames take longer than ~24 ms on average (under ~40 fps), the device is
+ * struggling, so callers switch to lighter effects. Works for laptops that look powerful on paper but have a weak GPU.
+ */
+let slowResult: boolean | null = null;
+const slowListeners = new Set<(slow: boolean) => void>();
+let measuring = false;
+export function onFrameRate(callback: (slow: boolean) => void): () => void {
+  if (slowResult !== null) { callback(slowResult); return () => undefined; }
+  slowListeners.add(callback);
+  if (!measuring && typeof window !== "undefined") {
+    measuring = true;
+    const times: number[] = [];
+    let last = 0;
+    const started = performance.now();
+    const step = (now: number) => {
+      if (document.hidden) { last = 0; requestAnimationFrame(step); return; }
+      if (last) times.push(now - last);
+      last = now;
+      if (now - started < 2500 || times.length < 40) { requestAnimationFrame(step); return; }
+      const sorted = times.slice().sort((a, b) => a - b);
+      const typical = sorted[Math.floor(sorted.length * 0.6)];
+      slowResult = typical > 24;
+      slowListeners.forEach((fn) => fn(slowResult as boolean));
+      slowListeners.clear();
+    };
+    requestAnimationFrame(step);
+  }
+  return () => { slowListeners.delete(callback); };
+}

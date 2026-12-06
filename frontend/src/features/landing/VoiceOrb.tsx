@@ -1,7 +1,8 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { onFrameRate } from "@/lib/perf";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
@@ -165,6 +166,9 @@ function Orb({ pointer, intro, split, onImpact }: { pointer: React.MutableRefObj
 
 export default function VoiceOrb({ active, onReady, onLost, intro = false, split = false, onImpact }: { active: boolean; onReady: () => void; onLost?: () => void; intro?: boolean; split?: boolean; onImpact?: () => void }) {
   const pointer = useRef({ x: 0, y: 0, energy: 0, cx: -9999, cy: -9999 });
+  // Sharper on capable screens; a device that struggles drops to 1x pixels so the orb stays smooth.
+  const [dpr, setDpr] = useState(() => Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5));
+  useEffect(() => onFrameRate((slow) => { if (slow) setDpr(1); }), []);
 
   useEffect(() => {
     let lastX = 0, lastY = 0;
@@ -183,7 +187,7 @@ export default function VoiceOrb({ active, onReady, onLost, intro = false, split
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
-      dpr={[1, typeof window !== "undefined" && window.innerWidth < 768 ? 1.25 : 1.5]}
+      dpr={dpr}
       camera={{ fov: 32, position: [0, 0, 4.3] }}
       gl={{ antialias: true, alpha: true, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
       onCreated={({ gl }) => {

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { lightweightMode, whenIdle } from "@/lib/perf";
+import { lightweightMode, onFrameRate, whenIdle } from "@/lib/perf";
 import { siteConfig } from "@/lib/site";
 
 // Decorative layers load after the page is interactive so they never delay first paint.
@@ -24,6 +24,8 @@ export function BackgroundFx() {
   const [ready, setReady] = useState(false);
   const [lowPower, setLowPower] = useState(false);
   useEffect(() => { setLowPower(lightweightMode()); return whenIdle(() => setReady(true)); }, []);
+  // A laptop that cannot keep ~40 fps with the effects on switches to the light version automatically.
+  useEffect(() => (ready && !lowPower ? onFrameRate((slow) => { if (slow) setLowPower(true); }) : undefined), [ready, lowPower]);
   if (quiet || !ready) return null;
   return (
     <>

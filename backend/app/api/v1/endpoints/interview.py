@@ -1,9 +1,10 @@
 import asyncio
 import json
 import re
+import time
 from bisect import bisect_right
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 import numpy as np
@@ -163,6 +164,12 @@ class AudioWindow:
     start_ms: int
     end_ms: int
     question_index: int | None
+    queued_at: float = field(default_factory=time.monotonic)
+
+
+# After the candidate ends the interview, vocal-tone analysis (a neural model, slow on a small CPU) gets this
+# many seconds to catch up; anything still queued is skipped so the report is not held up.
+TONE_GRACE_S = 4.0
 
 
 class InterviewSession:
@@ -179,6 +186,7 @@ class InterviewSession:
         self.questions = []
         self.windows = []
         self.duration_ms = 0
+        self.skip_tone = False
 
     async def analyze(self):
         previous: AudioWindow | None = None
@@ -191,7 +199,11 @@ class InterviewSession:
                 context = b""
                 self.audio.previous_words = []
             if self.browser_asr:
-                await asyncio.sleep(1.8)  # the browser's last results arrive a moment after the audio
+                # The browser's last results arrive a moment after the audio: wait only for whatever part of
+                # 1.8 s has not already passed since this window was queued (no fixed wait per window at the end).
+                wait = 1.8 - (time.monotonic() - audio.queued_at)
+                if wait > 0:
+                    await asyncio.sleep(wait)
                 analysis = self.browser_speech(audio)
             else:
                 analysis = await asyncio.to_thread(self.audio.speech, audio.pcm, context, audio.start_ms, audio.end_ms)
@@ -260,6 +272,8 @@ class InterviewSession:
         question_index = None
         while (item := await self.tone_queue.get()) is not None:
             audio, analysis, window = item
+            if self.skip_tone:
+                continue  # report is being built: drain without the slow model
             if audio.question_index != question_index:
                 self.audio.reset_tone()
                 question_index = audio.question_index
@@ -460,10 +474,20 @@ async def live_interview(socket: WebSocket):
         tasks = {processor, reader}
         if start.answer_turns:
             tone_processor = asyncio.create_task(session.analyze_tone())
-            tasks.add(tone_processor)
+        # Wait for the audio reader and the speech analysis (fails fast on an error).
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
         for task in done:
             task.result()
+        # Tone gets a short grace period, then the rest of its queue is skipped.
+        if tone_processor is not None and not tone_processor.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(tone_processor), timeout=TONE_GRACE_S)
+            except asyncio.TimeoutError:
+                session.skip_tone = True
+                try:
+                    await asyncio.wait_for(asyncio.shield(tone_processor), timeout=3)
+                except asyncio.TimeoutError:
+                    tone_processor.cancel()
         evidence = session.evidence()
         questions = [question.text for question in session.questions]
         report = await asyncio.to_thread(build_report, record["role"], evidence, record["ai_coaching"] or start.ai_coaching,
