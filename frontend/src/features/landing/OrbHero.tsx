@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { lightweightMode, whenIdle } from "@/lib/perf";
+import { whenIdle } from "@/lib/perf";
 
 const VoiceOrb = dynamic(() => import("./VoiceOrb"), { ssr: false });
 
@@ -143,19 +143,20 @@ export function OrbHero() {
   useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
 
   useEffect(() => {
-    // Phones and weak devices keep the static CSS sphere: the 3D bundle is never downloaded there.
-    if (lightweightMode() || !webglOk()) return;
+    // The 3D orb loads on every device (phones and low-power ones too). Only a browser with no WebGL at all
+    // keeps the CSS sphere, because nothing 3D can be drawn there.
+    if (!webglOk()) return;
     if (!played.has(pathname)) { played.add(pathname); setIntro(true); setMasked(true); }
     // Let the headline and buttons paint first; the 3D bundle loads when the browser is idle.
     return whenIdle(() => setEnabled(true), 1200);
   }, [pathname]);
 
-  // Safety net: if the 3D orb has not drawn 6 s after loading started, show the CSS sphere instead of an empty space.
-  useEffect(() => {
-    if (!enabled || ready) return;
-    const id = window.setTimeout(() => { setEnabled(false); setIntro(false); setMasked(false); }, 6000);
-    return () => window.clearTimeout(id);
-  }, [enabled, ready]);
+  // If the WebGL context is lost (GPU reset), the CSS sphere shows and the 3D orb is rebuilt (up to 5 times).
+  const [attempt, setAttempt] = useState(0);
+  const recover = () => {
+    setReady(false); setIntro(false); setMasked(false);
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     const el = box.current;
@@ -182,7 +183,7 @@ export function OrbHero() {
       <div className={`absolute inset-x-[16%] bottom-[1%] h-[11%] rounded-[50%] bg-black/55 blur-2xl ${intro && !landed ? "orb-shadow-in" : "orb-shadow"}`} aria-hidden="true" />
       <div className={`absolute inset-x-[27%] bottom-[5%] h-[5%] rounded-[50%] bg-black/80 blur-lg ${intro && !landed ? "orb-shadow-in" : "orb-shadow"}`} aria-hidden="true" />
       </div>
-      <div className={`absolute inset-0 transition-opacity duration-1000 ${ready || intro ? "opacity-0" : "opacity-100"}`}><Poster /></div>
+      <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-0" : "opacity-100"}`}><Poster /></div>
       {landed && <ImpactFx />}
       {FEATURES.map((f, i) => (
         <span key={f.name} aria-hidden="true"
@@ -197,7 +198,7 @@ export function OrbHero() {
       {enabled && (
         <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}
           style={masked ? { WebkitMaskImage: "linear-gradient(to bottom, transparent 2%, #000 14%)", maskImage: "linear-gradient(to bottom, transparent 2%, #000 14%)" } : undefined}>
-          <VoiceOrb active={visible} onReady={() => setReady(true)} onLost={() => { setReady(false); setEnabled(false); setIntro(false); setMasked(false); }} intro={intro} split={split} onImpact={() => { setLanded(true); setShake(true); timers.current.push(window.setTimeout(showFeatures, 1500)); window.setTimeout(() => setMasked(false), 2200); window.setTimeout(() => setShake(false), 600); }} />
+          <VoiceOrb active={visible} onReady={() => setReady(true)} key={attempt} onLost={() => { if (attempt < 5) window.setTimeout(recover, 800); else { setReady(false); setEnabled(false); } }} intro={intro} split={split} onImpact={() => { setLanded(true); setShake(true); timers.current.push(window.setTimeout(showFeatures, 1500)); window.setTimeout(() => setMasked(false), 2200); window.setTimeout(() => setShake(false), 600); }} />
         </div>
       )}
     </div>

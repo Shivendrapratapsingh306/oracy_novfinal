@@ -183,9 +183,9 @@ export default function VoiceOrb({ active, onReady, onLost, intro = false, split
   return (
     <Canvas
       frameloop={active ? "always" : "never"}
-      dpr={[1, 1.5]}
+      dpr={[1, typeof window !== "undefined" && window.innerWidth < 768 ? 1.25 : 1.5]}
       camera={{ fov: 32, position: [0, 0, 4.3] }}
-      gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      gl={{ antialias: true, alpha: true, powerPreference: "default", failIfMajorPerformanceCaveat: false }}
       onCreated={({ gl }) => {
         // If the browser drops the WebGL context (GPU reset/crash), fall back to the CSS sphere.
         gl.domElement.addEventListener("webglcontextlost", () => onLost?.(), { once: true });
