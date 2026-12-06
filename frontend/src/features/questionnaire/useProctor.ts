@@ -134,6 +134,7 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
     let objects: ObjectDetector | undefined;
     let crop: HTMLCanvasElement | undefined;
     let objectFailures = 0;
+    let objectTick = 0;
     let cpuFallback: (() => Promise<void>) | undefined;
     let cropIndex = 0;
     let goneTicks = 0, awayTicks = 0, crowdHits = 0, bookHits = 0, laptopHits = 0, farTicks = 0;
@@ -156,8 +157,9 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
         baseOptions: { modelAssetPath: model, delegate }, runningMode: "IMAGE" as const, scoreThreshold: 0.15, maxResults: 10,
         categoryAllowlist: extra ? ["cell phone", "remote", "book", "laptop"] : ["cell phone", "remote"],
       });
-      // Big model on the GPU; on CPU the small model (the big one is too slow there). Face checks still run if all fail.
-      for (const [model, delegate] of [[OBJECT_MODEL, "GPU"], [OBJECT_MODEL_SMALL, "CPU"]] as const) {
+      // CPU only: a GPU delegate here shares the graphics card with the page's WebGL and can make Chrome reset the GPU
+      // (which then blocks WebGL on the site). Lite2 first, Lite0 if it cannot load. Face checks still run if both fail.
+      for (const [model, delegate] of [[OBJECT_MODEL, "CPU"], [OBJECT_MODEL_SMALL, "CPU"]] as const) {
         try { objects = await vision.ObjectDetector.createFromOptions(fileset, objectOptions(model, delegate)); break; } catch { /* try the next one */ }
       }
       cpuFallback = async () => {
@@ -191,7 +193,8 @@ export function useProctor(videoRef: React.RefObject<HTMLVideoElement>, active: 
             scan(video, best);
             const ctx = crop?.getContext("2d");
             const vw = video.videoWidth, vh = video.videoHeight;
-            if (crop && ctx && vw && vh) {
+            // On CPU, the zoomed crop runs every other tick to keep each check light.
+            if (crop && ctx && vw && vh && (objectTick++ % 2 === 0)) {
               const [cx, cy, cw, ch] = CROPS[cropIndex++ % CROPS.length];
               ctx.drawImage(video, cx * vw, cy * vh, cw * vw, ch * vh, 0, 0, crop.width, crop.height);
               scan(crop, best);

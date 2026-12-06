@@ -224,3 +224,10 @@ html.lenis, html.lenis body { height: auto; }
 /* Indian scripts join letters into conjuncts, so spacing letters out or forcing capitals would break them. */
 html:not([lang="en"]) body * { letter-spacing: normal !important; text-transform: none !important; }
 html:not([lang="en"]) .font-display { line-height: 1.25; }
+
+/* CSS fallback orb: gentle float and a drifting highlight */
+.poster-orb { animation: poster-float 6s ease-in-out infinite; }
+.poster-orb-glint { animation: poster-glint 9s ease-in-out infinite; }
+@keyframes poster-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3%); } }
+@keyframes poster-glint { 0%, 100% { transform: translate(0, 0); opacity: 0.55; } 50% { transform: translate(18%, 10%); opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .poster-orb, .poster-orb-glint { animation: none; } }

@@ -7,11 +7,17 @@ import { lightweightMode, whenIdle } from "@/lib/perf";
 
 const VoiceOrb = dynamic(() => import("./VoiceOrb"), { ssr: false });
 
-/** Static champagne sphere. Always rendered underneath, so it is also the fallback for no WebGL or reduced motion. */
+/**
+ * CSS sphere, always rendered underneath: shown while the 3D orb loads and as the fallback when WebGL is off,
+ * blocked or lost (e.g. after a GPU crash). It floats and its highlight drifts, so it never looks frozen.
+ */
 function Poster() {
   return (
-    <div className="absolute inset-[8%] rounded-full" aria-hidden="true"
-      style={{ background: "radial-gradient(circle at 34% 28%, #e9eef5 0%, #a8b8cb 24%, #617891 54%, #3a4d6c 82%, #25344f 100%)", boxShadow: "0 50px 90px -40px rgba(37, 52, 79, 0.4)" }} />
+    <div className="poster-orb absolute inset-[8%] rounded-full" aria-hidden="true"
+      style={{ background: "radial-gradient(circle at 34% 28%, #e9eef5 0%, #a8b8cb 24%, #617891 54%, #3a4d6c 82%, #25344f 100%)", boxShadow: "0 50px 90px -40px rgba(37, 52, 79, 0.4), inset -18px -26px 60px rgba(15, 24, 40, 0.35)" }}>
+      <span className="poster-orb-glint absolute left-[18%] top-[12%] h-[34%] w-[34%] rounded-full bg-white/50 blur-2xl" />
+      <span className="absolute inset-0 rounded-full bg-[conic-gradient(from_200deg,transparent,rgba(213,184,147,0.18),transparent_40%)] mix-blend-soft-light" />
+    </div>
   );
 }
 
@@ -144,6 +150,13 @@ export function OrbHero() {
     return whenIdle(() => setEnabled(true), 1200);
   }, [pathname]);
 
+  // Safety net: if the 3D orb has not drawn 6 s after loading started, show the CSS sphere instead of an empty space.
+  useEffect(() => {
+    if (!enabled || ready) return;
+    const id = window.setTimeout(() => { setEnabled(false); setIntro(false); setMasked(false); }, 6000);
+    return () => window.clearTimeout(id);
+  }, [enabled, ready]);
+
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -184,7 +197,7 @@ export function OrbHero() {
       {enabled && (
         <div className={`absolute inset-0 transition-opacity duration-1000 ${ready ? "opacity-100" : "opacity-0"}`}
           style={masked ? { WebkitMaskImage: "linear-gradient(to bottom, transparent 2%, #000 14%)", maskImage: "linear-gradient(to bottom, transparent 2%, #000 14%)" } : undefined}>
-          <VoiceOrb active={visible} onReady={() => setReady(true)} intro={intro} split={split} onImpact={() => { setLanded(true); setShake(true); timers.current.push(window.setTimeout(showFeatures, 1500)); window.setTimeout(() => setMasked(false), 2200); window.setTimeout(() => setShake(false), 600); }} />
+          <VoiceOrb active={visible} onReady={() => setReady(true)} onLost={() => { setReady(false); setEnabled(false); setIntro(false); setMasked(false); }} intro={intro} split={split} onImpact={() => { setLanded(true); setShake(true); timers.current.push(window.setTimeout(showFeatures, 1500)); window.setTimeout(() => setMasked(false), 2200); window.setTimeout(() => setShake(false), 600); }} />
         </div>
       )}
     </div>

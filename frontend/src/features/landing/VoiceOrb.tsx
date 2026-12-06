@@ -163,7 +163,7 @@ function Orb({ pointer, intro, split, onImpact }: { pointer: React.MutableRefObj
   );
 }
 
-export default function VoiceOrb({ active, onReady, intro = false, split = false, onImpact }: { active: boolean; onReady: () => void; intro?: boolean; split?: boolean; onImpact?: () => void }) {
+export default function VoiceOrb({ active, onReady, onLost, intro = false, split = false, onImpact }: { active: boolean; onReady: () => void; onLost?: () => void; intro?: boolean; split?: boolean; onImpact?: () => void }) {
   const pointer = useRef({ x: 0, y: 0, energy: 0, cx: -9999, cy: -9999 });
 
   useEffect(() => {
@@ -186,7 +186,11 @@ export default function VoiceOrb({ active, onReady, intro = false, split = false
       dpr={[1, 1.5]}
       camera={{ fov: 32, position: [0, 0, 4.3] }}
       gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
-      onCreated={onReady}
+      onCreated={({ gl }) => {
+        // If the browser drops the WebGL context (GPU reset/crash), fall back to the CSS sphere.
+        gl.domElement.addEventListener("webglcontextlost", () => onLost?.(), { once: true });
+        onReady();
+      }}
       aria-hidden="true"
     >
       <Studio />
