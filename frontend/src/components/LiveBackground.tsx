@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isScrolling } from "@/lib/perf";
 
 const VERT = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
@@ -27,24 +27,32 @@ void main(){
 /** A slow, live gradient behind the whole site, like a soft looping video. Paused when hidden, static for reduced motion. */
 export function LiveBackground({ still = false }: { still?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // If the GPU drops the WebGL context, the browser paints the canvas white with a sad-face icon.
+  // Hide it then, so the page shows the normal theme colour (var(--paper)) instead.
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
     const reduce = still || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const lost = (e: Event) => { e.preventDefault(); setFailed(true); };
+    canvas.addEventListener("webglcontextlost", lost);
     const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
-    if (!gl) return;
+    if (!gl || gl.isContextLost()) { setFailed(true); return () => canvas.removeEventListener("webglcontextlost", lost); }
     const compile = (type: number, source: string) => {
-      const shader = gl.createShader(type)!;
+      const shader = gl.createShader(type);
+      if (!shader) return null;
       gl.shaderSource(shader, source);
       gl.compileShader(shader);
       return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
     };
     const vs = compile(gl.VERTEX_SHADER, VERT), fs = compile(gl.FRAGMENT_SHADER, FRAG);
-    if (!vs || !fs) return;
-    const program = gl.createProgram()!;
-    gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    const program = vs && fs ? gl.createProgram() : null;
+    if (program) { gl.attachShader(program, vs!); gl.attachShader(program, fs!); gl.linkProgram(program); }
+    if (!program || !gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      setFailed(true);
+      return () => canvas.removeEventListener("webglcontextlost", lost);
+    }
     gl.useProgram(program);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -90,9 +98,11 @@ export function LiveBackground({ still = false }: { still?: boolean }) {
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("themechange", redraw);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      canvas.removeEventListener("webglcontextlost", lost);
+      gl.getExtension("WEBGL_lose_context")?.loseContext(); // safe: BackgroundFx gives each mode its own canvas (key)
     };
   }, [still]);
 
+  if (failed) return null;
   return <canvas ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 -z-30 h-full w-full bg-paper" />;
 }

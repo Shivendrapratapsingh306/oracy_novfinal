@@ -29,7 +29,9 @@ export function BackgroundFx() {
   if (quiet || !ready) return null;
   return (
     <>
-      <LiveBackground still={lowPower} />
+      {/* key: switching to the still version mounts a fresh canvas. Reusing the old one handed back its lost
+          WebGL context, which showed as a white page with a sad-face icon and broke the dark theme. */}
+      <LiveBackground key={lowPower ? "still" : "live"} still={lowPower} />
       {!lowPower && <ParticleLinks />}
       {!lowPower && <SmoothScroll />}
     </>
