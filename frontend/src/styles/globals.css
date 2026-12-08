@@ -3,23 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --font-display: "Fraunces"; --font-sans: "Plus Jakarta Sans"; --font-mono: "JetBrains Mono";
+  --font-display: "Instrument Serif"; --font-sans: "Inter"; --font-mono: "JetBrains Mono";
   --font-deva: "Noto Sans Devanagari"; --font-tel: "Noto Sans Telugu"; --font-kan: "Noto Sans Kannada";
   --font-guru: "Noto Sans Gurmukhi"; --font-beng: "Noto Sans Bengali"; --font-guj: "Noto Sans Gujarati";
 }
 
 :root {
   /* Navy palette: Tan page, Space Cadet text + buttons, Caput Mortuum accent, Slate Gray glow, Coffee warmth */
-  --paper: #eee4d3;
-  --ink: #25344f;
-  --line: #dcc8a8;
-  --cobalt: #25344f;
+  --paper: #f7f9fc;
+  --ink: #151c2c;
+  --line: #e5ebf4;
+  --cobalt: #285fe8;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --c-paper: 238 228 211; --c-ink: 37 52 79; --c-ink-soft: 70 86 112; --c-line: 220 200 168;
-  --c-card: 249 244 235; --c-cobalt: 37 52 79; --c-cobalt-deep: 111 77 56; --c-cobalt-tint: 226 224 218;
-  --c-mute: 92 108 134; --c-mute-2: 140 152 172; --c-surface: 232 221 202; --c-sub: 97 120 145;
-  --c-crimson: 99 32 36; --c-coffee: 111 77 56;
-  --c-onaccent: 249 244 235;
+  --c-paper: 247 249 252; --c-ink: 21 28 44; --c-ink-soft: 59 70 92; --c-line: 229 235 244;
+  --c-card: 255 255 255; --c-cobalt: 40 95 232; --c-cobalt-deep: 29 73 184; --c-cobalt-tint: 234 240 253;
+  --c-mute: 95 107 130; --c-mute-2: 138 148 168; --c-surface: 238 243 255; --c-sub: 100 116 139;
+  --c-crimson: 40 95 232; --c-coffee: 95 107 130;
+  --c-onaccent: 255 255 255;
   color-scheme: light;
 }
 
@@ -163,8 +163,8 @@ details > summary::-webkit-details-marker { display: none; }
 /* ---------- Hero helpers ---------- */
 .bg-grid {
   background-image:
-    linear-gradient(to right, rgba(97, 120, 145, 0.12) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(97, 120, 145, 0.12) 1px, transparent 1px);
+    linear-gradient(to right, rgba(40, 95, 232, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(40, 95, 232, 0.07) 1px, transparent 1px);
   background-size: 72px 72px;
   -webkit-mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
   mask-image: radial-gradient(ellipse 80% 70% at 60% 40%, #000 30%, transparent 75%);
