@@ -4,7 +4,6 @@ import { InterviewPreview } from "@/features/landing/InterviewPreview";
 import { Workflow } from "@/features/landing/Workflow";
 import { ScoreShowcase } from "@/features/landing/ScoreShowcase";
 import { CtaFaq } from "@/features/landing/CtaFaq";
-import { Testimonials } from "@/features/landing/Testimonials";
 
 export default function HomePage() {
   return (
@@ -14,7 +13,6 @@ export default function HomePage() {
       <InterviewPreview />
       <Workflow />
       <ScoreShowcase />
-      <Testimonials />
       <CtaFaq />
     </>
   );
