@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     interview_model_cache: Path = _BACKEND_ENV.parent / "models_cache"
     interview_llm_model: str | None = None
     interview_prewarm_models: bool = True
-    interview_tone_enabled: bool = True
+    # Off by default: the wav2vec2 tone model (torch) needs more memory than the free 512 MB server has; loading it
+    # mid-interview could restart the server and the report never arrived. Set INTERVIEW_TONE_ENABLED=true on a bigger server.
+    interview_tone_enabled: bool = False
     interview_max_minutes: int = 20
     interview_target_minutes: int = 15
 

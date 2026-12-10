@@ -170,6 +170,8 @@ class AudioWindow:
 # After the candidate ends the interview, vocal-tone analysis (a neural model, slow on a small CPU) gets this
 # many seconds to catch up; anything still queued is skipped so the report is not held up.
 TONE_GRACE_S = 4.0
+# Same idea for speech analysis of the last answers (server-side transcription on a small CPU can lag behind).
+PROCESSOR_GRACE_S = 20.0
 
 
 class InterviewSession:
@@ -474,10 +476,20 @@ async def live_interview(socket: WebSocket):
         tasks = {processor, reader}
         if start.answer_turns:
             tone_processor = asyncio.create_task(session.analyze_tone())
-        # Wait for the audio reader and the speech analysis (fails fast on an error).
-        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
-        for task in done:
-            task.result()
+        # Wait until the candidate ends the interview (the reader stops); an error in either task stops at once.
+        while not reader.done():
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                if not task.cancelled() and task.exception() is not None:
+                    raise task.exception()
+            if processor.done():
+                await reader
+        reader.result()
+        # Speech analysis gets a time budget to finish the last answers; after that the report is built from what is done.
+        try:
+            await asyncio.wait_for(asyncio.shield(processor), timeout=PROCESSOR_GRACE_S)
+        except asyncio.TimeoutError:
+            processor.cancel()
         # Tone gets a short grace period, then the rest of its queue is skipped.
         if tone_processor is not None and not tone_processor.done():
             try:

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { siteConfig } from "@/lib/site";
-import { createInterviewSession, type ResumeContext } from "@/services/api";
+import { createInterviewSession, getInterview, type ResumeContext } from "@/services/api";
 import { MAX_INTERVIEW_MS, type GrammarSuggestion, type InterviewMessage, type InterviewMetrics, type InterviewReport, type InterviewTone, type InterviewWord } from "./interviewProtocol";
 import type { CameraHandle } from "./useCamera";
 
@@ -43,6 +43,8 @@ interface Capture {
   deadline?: ReturnType<typeof setTimeout>;
   disposed: boolean;
   finishing: boolean;
+  recovering?: boolean;
+  recover?: () => Promise<void>;
 }
 
 export function useInterviewSession(camera: CameraHandle) {
@@ -144,7 +146,8 @@ export function useInterviewSession(camera: CameraHandle) {
     setState("finishing");
     capture.microphone?.getTracks().forEach((track) => { track.enabled = false; });
     capture.worklet.port.postMessage({ type: "finish" });
-    capture.deadline = setTimeout(() => fail(capture, "The report took too long. Start a new interview to try again."), 120_000);
+    // If the live connection does not deliver the report in time, fetch the saved one instead of waiting.
+    capture.deadline = setTimeout(() => capture.recover?.(), 45_000);
   }, [fail]);
 
   async function start(role: string, aiCoaching: boolean, resume: ResumeContext | undefined, onReady: (id: string, mic: MediaStream) => void) {
@@ -190,11 +193,27 @@ export function useInterviewSession(camera: CameraHandle) {
       capture.socket = socket;
       capture.deadline = setTimeout(() => fail(capture, "The interview analysis server did not answer. Check that the backend is running."), 10_000);
       socket.onopen = () => send(capture, { type: "start", role, ai_coaching: aiCoaching, answer_turns: true, asr: recognizerClass() ? "browser" : "server" });
+      // The report is also saved on the server: if the connection drops or is slow after finishing, load it from there.
+      capture.recover = async () => {
+        if (capture.disposed || capture.recovering) return;
+        capture.recovering = true;
+        for (let attempt = 0; attempt < 6 && !capture.disposed; attempt++) {
+          try {
+            const saved = await getInterview<{ report?: InterviewReport | null }>(created.session_id);
+            if (saved.report && !capture.disposed) {
+              setReport(saved.report);
+              dispose(capture);
+              setState("complete");
+              return;
+            }
+          } catch { /* try again */ }
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+        fail(capture, "The report could not be prepared. Please try a new interview.");
+      };
       socket.onclose = () => {
         if (!capture.disposed && !capture.finishing) fail(capture, "The interview connection closed. Please sign in again and start a new interview.");
-        else if (!capture.disposed && capture.finishing && state !== "complete") {
-          // Closed after finishing without a report.
-        }
+        else if (!capture.disposed && capture.finishing) void capture.recover?.();
       };
       socket.onmessage = ({ data }) => handleMessage(data);
 

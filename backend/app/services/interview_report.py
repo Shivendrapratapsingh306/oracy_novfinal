@@ -28,7 +28,7 @@ class CoachingReport(BaseModel):
 
 def generate_report(role: str, evidence: list[dict]):
     api_key, default_model, base_url, _ = _configuration()
-    with OpenAI(api_key=api_key, base_url=base_url, timeout=30.0, max_retries=0) as client:
+    with OpenAI(api_key=api_key, base_url=base_url, timeout=15.0, max_retries=0) as client:
         completion = client.chat.completions.parse(
             model=settings.interview_llm_model or default_model,
             response_format=CoachingReport,
