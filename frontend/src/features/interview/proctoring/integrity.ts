@@ -7,10 +7,8 @@ export const PENALTY: Record<ProctorCode, number> = {
   book: 25, second_device: 25, typing: 15, copy_paste: 15, face_far: 10,
 };
 
-/** Strict exam mode: these rules count as two warnings at once. */
-export const SEVERE: Partial<Record<ProctorCode, number>> = {
-  multiple_faces: 2, second_device: 2, second_screen: 2, devtools: 2,
-};
+/** Rules that would count as more than one warning. Empty: every rule counts as one warning (3 warnings end the interview). */
+export const SEVERE: Partial<Record<ProctorCode, number>> = {};
 
 export const RULE_LABEL: Record<ProctorCode, string> = {
   phone: "Mobile phone in view", multiple_faces: "Another person in view", other_voice: "Another voice heard",
