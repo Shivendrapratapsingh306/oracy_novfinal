@@ -9,7 +9,7 @@ export const PENALTY: Record<ProctorCode, number> = {
 
 /** Strict exam mode: these rules count as two warnings at once. */
 export const SEVERE: Partial<Record<ProctorCode, number>> = {
-  phone: 2, multiple_faces: 2, second_device: 2, second_screen: 2, devtools: 2,
+  multiple_faces: 2, second_device: 2, second_screen: 2, devtools: 2,
 };
 
 export const RULE_LABEL: Record<ProctorCode, string> = {
