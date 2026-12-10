@@ -63,11 +63,13 @@ export function LiveBackground({ still = false }: { still?: boolean }) {
     const uDark = gl.getUniformLocation(program, "d");
     const uRes = gl.getUniformLocation(program, "r"), uTime = gl.getUniformLocation(program, "t");
 
+    let drawStill: (() => void) | null = null;
     const resize = () => {
       const scale = 0.3; // low resolution is plenty for soft clouds and keeps it cheap
       canvas.width = Math.max(2, Math.round(window.innerWidth * scale));
       canvas.height = Math.max(2, Math.round(window.innerHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
+      if (drawStill) drawStill(); // resizing clears the canvas: the still version must draw itself again
     };
     resize();
     window.addEventListener("resize", resize);
@@ -85,7 +87,7 @@ export function LiveBackground({ still = false }: { still?: boolean }) {
       last = now;
       draw(now);
     };
-    if (reduce) draw(4000); else frame = requestAnimationFrame(loop);
+    if (reduce) { drawStill = () => draw(4000); draw(4000); } else frame = requestAnimationFrame(loop);
     const visibility = () => {
       cancelAnimationFrame(frame);
       if (!document.hidden && !reduce) frame = requestAnimationFrame(loop);

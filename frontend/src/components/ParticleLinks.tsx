@@ -14,12 +14,12 @@ export function ParticleLinks() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let w = 0, h = 0, dots: Dot[] = [], frame = 0, running = true;
+    let w = 0, h = 0, dpr = 1, dots: Dot[] = [], frame = 0, running = true;
     const pointer = { x: -9999, y: -9999 };
     const LINK = 150, GRAB = 180;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = window.innerWidth; h = window.innerHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -35,7 +35,11 @@ export function ParticleLinks() {
     const draw = (now = 0) => {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
       last = now;
-      ctx.clearRect(0, 0, w, h);
+      // Clear the whole bitmap and set the scale every frame. After a GPU reset Chrome restores a 2D canvas with
+      // its default (1x) transform: drawing then shrank into the top-left quarter and left smeared dots along its edges.
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const dark = document.documentElement.dataset.theme === "dark";
       const rgb = dark ? "213,184,147" : "97,120,145";
       const dotAlpha = dark ? 0.9 : 0.75;
@@ -105,6 +109,8 @@ export function ParticleLinks() {
 
     resize();
     window.addEventListener("resize", resize);
+    // Chrome can drop and restore a canvas after a GPU reset: rebuild its size and dots when that happens.
+    canvas.addEventListener("contextrestored", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.addEventListener("pointerleave", onLeave);
     document.addEventListener("visibilitychange", onVisibility);
@@ -114,6 +120,7 @@ export function ParticleLinks() {
       running = false;
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", resize);
+      canvas.removeEventListener("contextrestored", resize);
       window.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
